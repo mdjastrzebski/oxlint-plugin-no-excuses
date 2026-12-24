@@ -155,7 +155,7 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
 
 function findTypeSource(module: EcmaScriptModule, type: UsedType): ImportedBinding | null {
   if (type.kind === 'import') {
-    return { specifier: type.specifier, names: [type.member ?? DEFAULT_EXPORT] };
+    return { specifier: type.specifier, names: namesOf(type.member ? 'Name' : 'All', type.member) };
   }
   const source = findImport(module, type.root);
   const isNamespace = source?.names.includes(EVERY_NAMED_EXPORT);

@@ -713,3 +713,15 @@ export const text = () => \`\${(row: Row) => row.id}\`;
     { entries: ['src/index.tsx'] },
   );
 });
+
+test('permits JSDoc on each export of a module type', () => {
+  check({
+    'src/index.ts': `export type Module = typeof import('./module');`,
+    'src/module.ts': `
+/** Doc. */
+export const a = 1;
+/** Doc. */
+export default function run() {}
+`,
+  });
+});
