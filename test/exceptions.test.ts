@@ -138,3 +138,27 @@ test('refuses unknown options', () => {
   assert.equal(problems, null);
   assert.match(output, /entry/);
 });
+
+test('permits a reason that starts with a short word', () => {
+  check(`
+// eslint-disable-next-line no-console -- a bug in the terminal
+a();
+// @ts-ignore a bug in the types
+a();
+// biome-ignore lint/x: a bug in the rule
+a();
+/* v8 ignore next 3 -- a bug in the runner */
+a();
+/* node:coverage ignore next 2 -- a bug in the runner */
+a();
+// $FlowFixMe[incompatible-type] a bug in the types
+a();
+`);
+  for (const directive of [
+    'biome-ignore lint/x: <explanation>',
+    'istanbul ignore next 2 -- @preserve',
+    'node:coverage ignore next 2',
+  ]) {
+    assert.deepEqual(summarize(lint({ 'a.ts': `/* ${directive} */\na();` })), ['a.ts:1 reason']);
+  }
+});

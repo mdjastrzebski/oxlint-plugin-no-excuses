@@ -97,30 +97,31 @@ const DIRECTIVES: Directive[] = [
   { pattern: /^[#@] ?source(?:Mapping)?URL=/ },
   {
     pattern: /^[*\s]*(?:eslint|oxlint)-disable(?:-next-line|-line)?\b/,
-    reason: /\s--+\s*\S*\p{L}{2}/u,
+    reason: /\s--+\s*.*\p{L}{2}/u,
   },
   {
     pattern: /^\s*deno-lint-ignore(?:-file)?\b/,
-    reason: /\s--+\s*\S*\p{L}{2}/u,
+    reason: /\s--+\s*.*\p{L}{2}/u,
   },
   {
     pattern: /^\s*\$Flow(?:FixMe|ExpectedError|Issue)\b/,
-    reason: /\$Flow\w+(?:\[[\w-]+\])?[\s:(-]+\S*\p{L}{2}/u,
+    reason: /\$Flow\w+(?:\[[\w-]+\])?[\s:(-]+.*\p{L}{2}/u,
   },
   {
     pattern: /^\s*node:coverage (?:disable|ignore next)\b/,
-    reason: /(?:disable|ignore next)(?:\s+\d+)?[\s:(-]+\S*\p{L}{2}/u,
+    reason: /(?:disable|ignore next)(?:\s+\d+)?[\s:(-]+.*\p{L}{2}/u,
   },
   {
     pattern: /^[*\s/]*@ts-(?:expect-error|ignore|nocheck)\b/,
-    reason: /@ts-(?:expect-error|ignore|nocheck)[\s:(-]+\S*\p{L}{2}/u,
+    reason: /@ts-(?:expect-error|ignore|nocheck)[\s:(-]+.*\p{L}{2}/u,
   },
   {
     pattern: /^[*\s]*biome-ignore(?:-\w+)?\s/,
-    reason: /:\s*(?!<)\S*\p{L}{2}/u,
+    reason: /:(?!\s*<).*\p{L}{2}/u,
   },
   {
     pattern: /^[*\s]*(?:istanbul|v8|c8) ignore\b/,
-    reason: /ignore\s+(?:next|if|else|file|start)(?:\s+\d+)?[\s:(-]+(?!@preserve)\S*\p{L}{2}/u,
+    reason:
+      /ignore\s+(?:next|if|else|file|start)(?!(?:\s+\d+)?[\s:(-]*@preserve)(?:\s+\d+)?[\s:(-]+.*\p{L}{2}/u,
   },
 ];
