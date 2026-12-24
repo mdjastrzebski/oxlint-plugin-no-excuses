@@ -140,7 +140,7 @@ pnpm lint
 pnpm format
 ```
 
-`pnpm lint` runs this plugin on its own code. To publish a version, see [Releasing](docs/releasing.md).
+`pnpm lint` runs this plugin on its own code.
 
 ## License
 
