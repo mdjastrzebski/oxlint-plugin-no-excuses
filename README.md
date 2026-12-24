@@ -1,6 +1,6 @@
 # oxlint-plugin-no-excuses
 
-**Comments are excuses. Fix the code.**
+**No excuses for sloppy code.**
 
 An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API.
 
