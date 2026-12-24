@@ -47,7 +47,7 @@ export function findPermittedJsDoc(
   const permitted = new Set<number>();
 
   permitModuleDoc();
-  for (const statement of findPublicStatements(program, exportedNames)) {
+  for (const statement of findPublicStatements(program, exportedNames, candidates)) {
     permitBefore(statement);
     permitMembers(statement);
   }
@@ -70,7 +70,7 @@ export function findPermittedJsDoc(
   }
 
   function permitMembers(node: ESTree.Node): void {
-    if (!containsAny(node, candidates)) return;
+    if (!hasCommentIn(node.range, candidates)) return;
     for (const child of publicChildren(node)) {
       if (isPrivate(child)) continue;
       if (MEMBERS.has(child.type) || node.type === 'TSModuleBlock') permitBefore(child);
@@ -82,16 +82,24 @@ export function findPermittedJsDoc(
 function findPublicStatements(
   program: ESTree.Program,
   exportedNames: ReadonlySet<string>,
+  candidates: Comment[],
 ): ReadonlySet<ESTree.Statement> {
   const localNames = findExportedLocals(program, exportedNames);
   const publicStatements = new Set(
     program.body.filter((statement) => isPublicStatement(statement, exportedNames, localNames)),
   );
   const otherTypes = new Map<string, ESTree.Statement[]>();
+  let hasDocumentedTypes = false;
+  let previousEnd = 0;
   for (const statement of program.body) {
     const name = publicStatements.has(statement) ? null : declaredTypeName(statement);
-    if (name) otherTypes.set(name, [...(otherTypes.get(name) ?? []), statement]);
+    if (name) {
+      otherTypes.set(name, [...(otherTypes.get(name) ?? []), statement]);
+      hasDocumentedTypes ||= hasCommentIn([previousEnd, statement.range[1]], candidates);
+    }
+    previousEnd = statement.range[1];
   }
+  if (!hasDocumentedTypes) return publicStatements;
 
   for (const statement of publicStatements) {
     if (otherTypes.size === 0) break;
@@ -219,16 +227,16 @@ function publicChildren(node: ESTree.Node): ESTree.Node[] {
   return children;
 }
 
-function containsAny(node: ESTree.Node, sortedComments: Comment[]): boolean {
+function hasCommentIn([start, end]: [number, number], sortedComments: Comment[]): boolean {
   let low = 0;
   let high = sortedComments.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (sortedComments[middle]!.range[0] < node.range[0]) low = middle + 1;
+    if (sortedComments[middle]!.range[0] < start) low = middle + 1;
     else high = middle;
   }
   const next = sortedComments[low];
-  return next !== undefined && next.range[1] <= node.range[1];
+  return next !== undefined && next.range[1] <= end;
 }
 
 function isImplementation({ type }: ESTree.Node): boolean {
