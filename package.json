@@ -36,7 +36,8 @@
     "prepublishOnly": "pnpm validate",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc",
-    "validate": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+    "validate": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "release": "release-it"
   },
   "dependencies": {
     "@oxlint/plugins": "^1.99.0",
@@ -44,12 +45,15 @@
     "oxc-resolver": "^11.25.1"
   },
   "devDependencies": {
+    "@release-it/conventional-changelog": "^12.0.2",
     "@types/node": "^22.20.8",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
+    "release-it": "^21.3.0",
     "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=22.18"
-  }
+  },
+  "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9"
 }
