@@ -1,6 +1,6 @@
 {
   "name": "oxlint-plugin-no-excuses",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "No excuses for sloppy code. An Oxlint plugin that bans code comments, except JSDoc on your public API.",
   "keywords": [
     "agents",
