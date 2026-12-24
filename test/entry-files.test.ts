@@ -14,7 +14,9 @@ test('reads the entrypoints from `exports` in package.json', () => {
       exports: {
         '.': { types: './dist/index.d.ts', source: './src/index.ts', default: './dist/index.js' },
         './features/*': './src/features/*.ts',
+        './features/hidden': null,
         './features/internal/*': null,
+        './features/internal/pub/*': './src/features/internal/pub/*.ts',
         './style.css': './src/style.css',
         './package.json': './package.json',
       },
@@ -23,9 +25,12 @@ test('reads the entrypoints from `exports` in package.json', () => {
     'src/other.ts': DOC,
     'src/features/one.ts': DOC,
     'src/features/deep/two.ts': DOC,
+    'src/features/hidden.ts': DOC,
     'src/features/internal/three.ts': DOC,
+    'src/features/internal/pub/four.ts': DOC,
   });
   assert.deepEqual(summarize(problems), [
+    'src/features/hidden.ts:1 jsdoc',
     'src/features/internal/three.ts:1 jsdoc',
     'src/other.ts:1 jsdoc',
   ]);

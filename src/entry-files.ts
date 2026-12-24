@@ -80,8 +80,15 @@ function findSources(target: string, subpath: string, excluded: string[], root: 
   return matchFiles(target.replace('*', '**/*'), root).filter((file) => {
     const wildcard = file.slice(prefix.length, file.length - suffix.length);
     const exported = subpath.replace('*', wildcard.replaceAll(path.sep, '/'));
-    return !excluded.some((pattern) => matchesSubpath(pattern, exported));
+    return !excluded.some(
+      (pattern) => isMoreSpecific(pattern, subpath) && matchesSubpath(pattern, exported),
+    );
   });
+}
+
+function isMoreSpecific(pattern: string, other: string): boolean {
+  if (!pattern.includes('*')) return true;
+  return (pattern.indexOf('*') - other.indexOf('*') || pattern.length - other.length) > 0;
 }
 
 function matchesSubpath(pattern: string, subpath: string): boolean {
