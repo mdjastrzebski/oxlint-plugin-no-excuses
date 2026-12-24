@@ -699,3 +699,17 @@ test('warns about a subpath of a package that `entries` includes', () => {
   const entries = ['*/src/index.ts'];
   assert.deepEqual(summarize(lint(files, { entries })), expectedProblems(files));
 });
+
+test('does not treat types in JSX and template literals as public', () => {
+  check(
+    {
+      'src/index.tsx': `
+import type { Row } from './row';
+export const App = () => <List render={(row: Row) => row.id} />;
+export const text = () => \`\${(row: Row) => row.id}\`;
+`,
+      'src/row.ts': `/** BAD-jsdoc */\nexport interface Row {}`,
+    },
+    { entries: ['src/index.tsx'] },
+  );
+});

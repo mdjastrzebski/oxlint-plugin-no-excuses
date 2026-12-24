@@ -251,6 +251,7 @@ function isExportList(statement: ESTree.Node): boolean {
 
 function isImplementation({ type }: ESTree.Node): boolean {
   if (type === 'BlockStatement' || type === 'StaticBlock') return true;
+  if (type === 'TemplateLiteral' || type.startsWith('JSX')) return true;
   return type.endsWith('Expression') && !PUBLIC_EXPRESSIONS.has(type);
 }
 
