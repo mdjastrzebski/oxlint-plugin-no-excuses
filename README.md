@@ -85,8 +85,8 @@ For `public` and `exported`, JSDoc is also permitted on these parts of a permitt
 Comments that are permitted although they are not JSDoc:
 
 - `licenses`: license headers before the first statement.
-- `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable` and coverage markers. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. In JavaScript files, this includes JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`.
-- `links`: comments with a link to an issue, a pull request or an RFC, such as `https://github.com/o/r/issues/12`, `o/r#12`, `Fixes #12`, `(#12)` or `RFC 9110`. Consecutive `//` lines are one comment, so one link permits all of them.
+- `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable` and coverage markers. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. With `false`, a directive is reported also if it contains a link. In JavaScript files, directives include JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`.
+- `links`: comments with a link to an issue, a pull request or an RFC, such as `https://github.com/o/r/issues/12`, `o/r#12`, `Fixes #12`, `(#12)` or `RFC 9110`. Consecutive `//` lines are one comment, so one link permits all of them. A link can also be the reason of a directive.
 
 ### Tests, generated files and slow adoption
 
@@ -106,17 +106,17 @@ These are the main limits. See [Known gaps](docs/known-gaps.md) for all of them,
 
 The plugin parses the entrypoints with `oxc-parser` and follows the re-exports with `oxc-resolver`. It does not use TypeScript at runtime, so it stays fast.
 
-Full Oxlint runs with only this rule, compared with a JS plugin that only reads the comments (median of 5 runs, 4 CPU cores):
+Full Oxlint runs with only this rule, compared with a JS plugin that only reads the comments (median of 7 runs, 4 CPU cores, test files not included):
 
 | Library          | Minimal JS plugin | This plugin |
 | ---------------- | ----------------- | ----------- |
-| zustand          | 0.11 s            | 0.13 s      |
-| vue runtime-core | 0.15 s            | 0.22 s      |
-| hono             | 0.18 s            | 0.23 s      |
-| valibot          | 0.19 s            | 0.29 s      |
-| date-fns         | 0.23 s            | 0.29 s      |
-| zod              | 0.23 s            | 0.33 s      |
-| effect           | 0.70 s            | 1.16 s      |
+| zustand          | 0.13 s            | 0.18 s      |
+| vue runtime-core | 0.20 s            | 0.32 s      |
+| hono             | 0.23 s            | 0.38 s      |
+| valibot          | 0.24 s            | 0.42 s      |
+| date-fns         | 0.32 s            | 0.50 s      |
+| zod              | 0.30 s            | 0.47 s      |
+| effect           | 1.03 s            | 2.13 s      |
 
 ## Development
 

@@ -22,6 +22,7 @@ export interface Options {}
 ```
 
 - **Cause:** the export graph follows exports only. It does not know which types a signature uses. `src/permitted-jsdoc.ts` finds used types, but only in the file that Oxlint checks.
+- **Decision:** wait until real use shows that this is a problem. Do not rebuild the type analysis of TypeScript step by step.
 - **Possible fix:** in `src/export-graph.ts`, collect the types that public signatures use, and visit their files. The graph must then read the syntax tree of each public file, not only its imports and exports. Measure the time on a large library, such as effect.
 
 ### Inferred types, `typeof` and mixins
@@ -100,13 +101,17 @@ export function identity<T>(value: T) {}
 
 ## Maintenance risks
 
-- **Directive list:** `DIRECTIVES` in `src/exceptions.ts` is a manual list. A new tool can need a new pattern. If a pattern is missing, an agent can remove a comment that a build needs.
+- **Directive list:** `DIRECTIVES` in `src/exceptions.ts` is a manual list. A new tool can need a new pattern. If a pattern is missing, an agent can remove a comment that a build needs. Add a pattern only if a tool reads the comment, the tool behaves differently without it, and a real project uses it. Add a test for each pattern.
 - **Reference list:** `LINKS` in the same file has the same problem for new issue trackers.
 - **Alpha API:** Oxlint JS plugins are in alpha. Run the tests for each new Oxlint version.
 - **Editors:** the plugin checks for changed files at most one time every 2 seconds (`RECHECK_AFTER_MS` in `src/public-exports.ts`) and reads only saved files. An editor can show old results for a short time.
-- **No CI:** the repository runs no checks automatically.
 
 ## Not proven
 
-- **Better code:** we do not know if agents improve the code or only delete comments. Run a trial on changes that agents write. Measure if the code improves, and if important information stays.
-- **Speed after support for used types:** hono, zod and valibot had no clear change (0.52 s to 0.52 s, 0.57 s to 0.61 s, 0.53 s to 0.52 s; median of 7 runs). The table in the README is older than this change, and effect was not measured again.
+- **Better code:** we do not know if agents improve the code or only delete comments. Give agents the same tasks with and without the plugin, and compare:
+  - how clear the code is;
+  - important information that is lost;
+  - unnecessary abstractions that only satisfy the rule;
+  - invented references and misuse of JSDoc;
+  - the time that a review needs.
+- **Options:** do not add options before this trial.
