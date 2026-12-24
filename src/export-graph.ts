@@ -51,8 +51,9 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
     for (const entry of module.staticExports.flatMap((statement) => statement.entries)) {
       const source = findSource(module, entry, name);
       if (!source) continue;
-      const target = resolve(file, source.specifier);
-      if (target) for (const sourceName of source.names) visit(target, sourceName);
+      for (const target of resolve(file, source.specifier)) {
+        for (const sourceName of source.names) visit(target, sourceName);
+      }
     }
   }
 
@@ -66,14 +67,18 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
     return module;
   }
 
-  function resolve(file: string, specifier: string): string | null {
+  function resolve(file: string, specifier: string): string[] {
     const target = resolver.resolveFileSync(file, specifier).path;
     if (!target) {
       hasUnresolvedImports = true;
-      return null;
+      return [];
     }
     const isSource = /\.[cm]?[jt]sx?$/.test(target);
-    return isSource && !target.split(path.sep).includes('node_modules') ? target : null;
+    if (!isSource || target.split(path.sep).includes('node_modules')) return [];
+    const implementation = target.replace(/\.d\.([cm]?)ts$/, '.$1js');
+    return implementation !== target && fs.existsSync(implementation)
+      ? [target, implementation]
+      : [target];
   }
 }
 

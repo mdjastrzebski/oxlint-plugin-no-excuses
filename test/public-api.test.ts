@@ -433,3 +433,17 @@ test('mode `all` permits each JSDoc and mode `none` permits no JSDoc', () => {
   check({ 'a.ts': `/** A. */\nconst a = 1; // BAD-comment` }, { jsdoc: 'all' });
   check({ 'a.ts': `/** BAD-comment */\nexport const a = 1;` }, { jsdoc: 'none' });
 });
+
+test('permits JSDoc in a JavaScript module and in the declaration file next to it', () => {
+  const module = `/** Doc. */\nexport const a = 1;\n/** BAD-jsdoc */\nconst b = 2;\n`;
+  check(
+    {
+      'src/index.js': `export * from './a.js';\nexport * from './b.mjs';`,
+      'src/a.js': module,
+      'src/a.d.ts': `/** Doc. */\nexport declare const a: number;`,
+      'src/b.mjs': module.replace('const a', 'const c'),
+      'src/b.d.mts': `/** Doc. */\nexport declare const c: number;`,
+    },
+    { entries: ['src/index.js'] },
+  );
+});
