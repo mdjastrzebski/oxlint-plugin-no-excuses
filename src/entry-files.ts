@@ -5,6 +5,12 @@ export type EntryFiles = { files: string[] } | { problem: string };
 
 type ExportsField = string | null | ExportsField[] | { [key: string]: ExportsField };
 
+interface Manifest {
+  name?: string;
+  exports?: ExportsField;
+  main?: string;
+}
+
 const SOURCE = /\.[cm]?[jt]sx?$/;
 const JAVASCRIPT = /\.[cm]?jsx?$/;
 const TYPESCRIPT = /\.[cm]?tsx?$/;
@@ -26,10 +32,8 @@ export function findConfiguredEntries(patterns: string[], cwd: string): EntryFil
 }
 
 export function findPackageEntries(packageFile: string): EntryFiles {
-  const manifest = JSON.parse(fs.readFileSync(packageFile, 'utf8')) as {
-    exports?: ExportsField;
-    main?: string;
-  };
+  const manifest = readManifest(packageFile);
+  if (!manifest) return { problem: `${packageFile} is not valid JSON.` };
   const exportsField = manifest.exports ?? manifest.main;
   if (exportsField === undefined) {
     return { problem: `${packageFile} has no \`exports\`. ${ADVICE}` };
@@ -55,6 +59,15 @@ export function findPackageEntries(packageFile: string): EntryFiles {
   }
   if (files.size === 0) return { problem: `${packageFile} exports no source files. ${ADVICE}` };
   return { files: [...files] };
+}
+
+export function readManifest(packageFile: string): Manifest | null {
+  if (!fs.existsSync(packageFile)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(packageFile, 'utf8')) as Manifest | null;
+  } catch {
+    return null;
+  }
 }
 
 function toSubpaths(field: ExportsField): { [subpath: string]: ExportsField } {

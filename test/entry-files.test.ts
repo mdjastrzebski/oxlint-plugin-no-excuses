@@ -139,3 +139,13 @@ test('accepts globs in `entries`', () => {
   );
   assert.deepEqual(summarize(problems), ['packages/a/src/b.ts:1 jsdoc']);
 });
+
+test('skips a package.json that is not valid JSON, such as a template', () => {
+  const problems = lint({
+    'package.json': pkg({ exports: './src/index.ts' }),
+    'src/index.ts': DOC,
+    'template/package.json': '{ "name": {{name}} }',
+    'template/a.ts': DOC,
+  });
+  assert.deepEqual(summarize(problems), ['template/a.ts:1 jsdoc']);
+});

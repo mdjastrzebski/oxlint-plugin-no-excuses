@@ -5,6 +5,7 @@ import {
   findConfiguredEntries,
   findPackageEntries,
   isTypeScriptSource,
+  readManifest,
   type EntryFiles,
 } from './entry-files.ts';
 import { buildExportGraph, type ExportGraph, type PublicExports } from './export-graph.ts';
@@ -106,5 +107,5 @@ function searchPackageFile(directory: string): string | null {
 }
 
 function hasPackageName(file: string): boolean {
-  return fs.existsSync(file) && Boolean(JSON.parse(fs.readFileSync(file, 'utf8')).name);
+  return Boolean(readManifest(file)?.name);
 }
