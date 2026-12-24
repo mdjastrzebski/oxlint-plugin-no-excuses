@@ -77,8 +77,9 @@ function checkJsDoc(
     exportedNames = result.publicExports.get(file);
   }
 
+  const isDeclarationFile = /\.d\.[cm]?ts$/.test(context.filename);
   const permitted = exportedNames
-    ? findPermittedJsDoc(context.sourceCode, program, exportedNames, candidates)
+    ? findPermittedJsDoc(context.sourceCode, program, exportedNames, candidates, isDeclarationFile)
     : new Set<number>();
   for (const comment of candidates) {
     if (!permitted.has(comment.range[0])) report(context, [comment], 'jsdoc');

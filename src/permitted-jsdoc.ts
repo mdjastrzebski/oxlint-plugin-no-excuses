@@ -43,11 +43,18 @@ export function findPermittedJsDoc(
   program: ESTree.Program,
   exportedNames: ReadonlySet<string>,
   candidates: Comment[],
+  isDeclarationFile: boolean,
 ): Set<number> {
   const permitted = new Set<number>();
 
   permitModuleDoc();
-  for (const statement of findPublicStatements(program, exportedNames, candidates)) {
+  const publicStatements = findPublicStatements(
+    program,
+    exportedNames,
+    candidates,
+    isDeclarationFile,
+  );
+  for (const statement of publicStatements) {
     permitBefore(statement);
     permitSpecifiers(statement);
     permitMembers(statement);
@@ -79,7 +86,7 @@ export function findPermittedJsDoc(
 
   function permitMembers(node: ESTree.Node): void {
     if (!hasCommentIn(node.range, candidates)) return;
-    for (const child of publicChildren(node)) {
+    for (const child of publicChildren(node, isDeclarationFile)) {
       if (isPrivate(child)) continue;
       if (MEMBERS.has(child.type) || node.type === 'TSModuleBlock') permitBefore(child);
       permitMembers(child);
@@ -91,6 +98,7 @@ function findPublicStatements(
   program: ESTree.Program,
   exportedNames: ReadonlySet<string>,
   candidates: Comment[],
+  isDeclarationFile: boolean,
 ): ReadonlySet<ESTree.Statement> {
   const localNames = findExportedLocals(program, exportedNames);
   const publicStatements = new Set(
@@ -121,7 +129,7 @@ function findPublicStatements(
       for (const statement of otherTypes.get(name) ?? []) publicStatements.add(statement);
       otherTypes.delete(name);
     }
-    for (const child of publicChildren(node)) {
+    for (const child of publicChildren(node, isDeclarationFile)) {
       if (!isPrivate(child)) addUsedTypes(child);
     }
   }
@@ -230,9 +238,13 @@ function boundNames(pattern: ESTree.Node | null): string[] {
   }
 }
 
-function publicChildren(node: ESTree.Node): ESTree.Node[] {
+function publicChildren(node: ESTree.Node, isDeclarationFile: boolean): ESTree.Node[] {
   if (node.type === 'TSModuleBlock') {
-    return node.body.filter((statement) => statement.type === 'ExportNamedDeclaration');
+    const exportsEachMember =
+      (isDeclarationFile || isDeclared(node)) && !node.body.some(isExportList);
+    return exportsEachMember
+      ? node.body
+      : node.body.filter((statement) => statement.type === 'ExportNamedDeclaration');
   }
   const children: ESTree.Node[] = [];
   for (const [key, value] of Object.entries(node)) {
@@ -242,6 +254,15 @@ function publicChildren(node: ESTree.Node): ESTree.Node[] {
     }
   }
   return children;
+}
+
+function isDeclared(node: ESTree.Node | null): boolean {
+  if (!node) return false;
+  return ('declare' in node && node.declare === true) || isDeclared(node.parent);
+}
+
+function isExportList(statement: ESTree.Node): boolean {
+  return statement.type === 'ExportNamedDeclaration' && !statement.declaration;
 }
 
 function hasCommentIn([start, end]: [number, number], sortedComments: Comment[]): boolean {

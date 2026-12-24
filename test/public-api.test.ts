@@ -192,6 +192,43 @@ export interface Hidden {
   });
 });
 
+test('permits JSDoc on members that an ambient namespace exports without `export`', () => {
+  check({
+    'src/index.ts': `
+export declare namespace N {
+  /** Interface. */
+  interface X {
+    /** Member. */
+    a: 1;
+  }
+  /** Function. */
+  function f(): void;
+  namespace M {
+    /** Nested. */
+    const c: 1;
+  }
+}
+export declare namespace Listed {
+  /** BAD-jsdoc */
+  interface Hidden {}
+  interface Shown {}
+  export { Shown };
+}
+export namespace Plain {
+  /** BAD-jsdoc */
+  interface Local {}
+}
+export * from './types';
+`,
+    'src/types.d.ts': `
+export namespace D {
+  /** Declaration file. */
+  interface X {}
+}
+`,
+  });
+});
+
 test('permits JSDoc in the signature of a public function, but not in its body', () => {
   check({
     'src/index.ts': `
