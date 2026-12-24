@@ -176,6 +176,69 @@ export const { x, y: [z] } = { x: 1, y: [2] };
   });
 });
 
+test('permits JSDoc on types of the same file that the public API uses', () => {
+  check({
+    'src/index.ts': `
+import type { Imported } from './imported';
+
+/** Options. */
+interface Options extends Base {
+  /** Timeout in milliseconds. */
+  timeout?: number;
+  retry: Retry;
+}
+/** Base. */
+interface Base {
+  /** Name. */
+  name: string;
+  self: Options;
+}
+/** Retry. */
+type Retry = {
+  /** Limit. */
+  limit: number;
+};
+/** Result. */
+export declare namespace Results {
+  /** Success. */
+  export type Success = string;
+}
+/** Parent. */
+class Parent {
+  /** Closes. */
+  close() {}
+  /** BAD-jsdoc */
+  private state?: Hidden;
+}
+/** Contract. */
+interface Contract {}
+
+export function connect(options: Options): Results.Success {
+  const local: Internal = options;
+  return local.name;
+}
+export class Client extends Parent implements Contract {
+  private hidden?: Hidden;
+}
+export const send = (value: Imported) => value;
+
+/** BAD-jsdoc */
+interface Hidden {}
+/** BAD-jsdoc */
+interface Internal {
+  /** BAD-jsdoc */
+  name: string;
+}
+/** BAD-jsdoc */
+const Retry = 1;
+`,
+    'src/imported.ts': `
+/** BAD-jsdoc */
+export interface Imported {}
+`,
+  });
+});
+
 test('permits JSDoc that a directive or a decorator separates from the item', () => {
   check({
     'src/index.ts': `

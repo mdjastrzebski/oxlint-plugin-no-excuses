@@ -23,6 +23,14 @@ const MEMBERS = new Set([
   'TSEnumMember',
 ]);
 
+const TYPE_DECLARATIONS = new Set([
+  'TSInterfaceDeclaration',
+  'TSTypeAliasDeclaration',
+  'TSEnumDeclaration',
+  'TSModuleDeclaration',
+  'ClassDeclaration',
+]);
+
 const PUBLIC_EXPRESSIONS = new Set([
   'ArrowFunctionExpression',
   'FunctionExpression',
@@ -37,14 +45,11 @@ export function findPermittedJsDoc(
   candidates: Comment[],
 ): Set<number> {
   const permitted = new Set<number>();
-  const localNames = findExportedLocals(program, exportedNames);
 
   permitModuleDoc();
-  for (const statement of program.body) {
-    if (isPublicStatement(statement, exportedNames, localNames)) {
-      permitBefore(statement);
-      permitMembers(statement);
-    }
+  for (const statement of findPublicStatements(program, exportedNames)) {
+    permitBefore(statement);
+    permitMembers(statement);
   }
   return permitted;
 
@@ -72,6 +77,57 @@ export function findPermittedJsDoc(
       permitMembers(child);
     }
   }
+}
+
+function findPublicStatements(
+  program: ESTree.Program,
+  exportedNames: ReadonlySet<string>,
+): ReadonlySet<ESTree.Statement> {
+  const localNames = findExportedLocals(program, exportedNames);
+  const publicStatements = new Set(
+    program.body.filter((statement) => isPublicStatement(statement, exportedNames, localNames)),
+  );
+  const otherTypes = new Map<string, ESTree.Statement[]>();
+  for (const statement of program.body) {
+    const name = publicStatements.has(statement) ? null : declaredTypeName(statement);
+    if (name) otherTypes.set(name, [...(otherTypes.get(name) ?? []), statement]);
+  }
+
+  for (const statement of publicStatements) {
+    if (otherTypes.size === 0) break;
+    addUsedTypes(statement);
+  }
+  return publicStatements;
+
+  function addUsedTypes(node: ESTree.Node): void {
+    const name = usedTypeName(node);
+    if (name) {
+      for (const statement of otherTypes.get(name) ?? []) publicStatements.add(statement);
+      otherTypes.delete(name);
+    }
+    for (const child of publicChildren(node)) {
+      if (!isPrivate(child)) addUsedTypes(child);
+    }
+  }
+}
+
+function declaredTypeName(statement: ESTree.Statement): string | null {
+  const declaration =
+    statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+  return declaration && TYPE_DECLARATIONS.has(declaration.type)
+    ? (declaredNames(declaration)[0] ?? null)
+    : null;
+}
+
+function usedTypeName(node: ESTree.Node): string | null {
+  let type: ESTree.Node | null = null;
+  if (node.type === 'TSTypeReference') type = node.typeName;
+  if (node.type === 'TSInterfaceHeritage' || node.type === 'TSClassImplements') {
+    type = node.expression;
+  }
+  if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') type = node.superClass;
+  while (type?.type === 'TSQualifiedName') type = type.left;
+  return type?.type === 'Identifier' ? type.name : null;
 }
 
 function findExportedLocals(
