@@ -2,7 +2,7 @@
 
 An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API.
 
-Agents (and humans) use comments to excuse unclear code. This plugin makes them improve the code instead: rename, extract a function, add a type or add a test. JSDoc on the public API stays, because it helps the people and agents that use the API.
+Agents (and humans) use comments to excuse unclear code. This plugin reports these comments and tells the author to improve the code instead: rename, extract a function, add a type or add a test. It cannot check that the code is better, or that no important information is lost. Review that part of each change. JSDoc on the public API stays, because it helps the people and agents that use the API.
 
 ```ts
 // src/index.ts is the entrypoint
@@ -77,6 +77,7 @@ For `public` and `exported`, JSDoc is also permitted on these parts of a permitt
 
 - Members of classes, interfaces, object types, enums and namespaces. `private` and `#private` members are not included.
 - Types in function signatures.
+- Types in the same file that a permitted item uses in its signature, its members, `extends` or `implements`. An export is not necessary.
 - A `@module` or `@packageDocumentation` block at the top of an entrypoint.
 
 ### `allow`
@@ -93,8 +94,10 @@ Use the Oxlint configuration: `overrides`, `ignorePatterns` or the severity `war
 
 ## Limits
 
-- **Types that are not exported:** if a public function uses a type that no entrypoint exports, JSDoc on that type is reported. Export the type from the entrypoint. Inferred return types have the same limit.
-- **Object literals:** JSDoc on the properties of a public object is reported. Use an interface.
+These are the main limits. See [Known gaps](docs/known-gaps.md) for all of them, with causes and possible fixes.
+
+- **Types from other files:** if a public item uses a type from a different file, and no entrypoint exports that type, JSDoc on the type is reported. Inferred types and `typeof` have the same limit, also in the same file. Do not export a type only to keep its JSDoc. If its text is important, put it in the JSDoc of the public item.
+- **Object literals:** JSDoc on the properties of a public object is reported.
 - **CommonJS:** the plugin does not read `module.exports`. It does read `export =`.
 - **Editors:** the plugin reads other files from the disk, at most one time every 2 seconds. Save a file to see the effect of a changed export.
 - **No autofix:** the code must be repaired, not only the comment deleted.
