@@ -160,8 +160,7 @@ function usedTypeName(node: ESTree.Node): string | null {
     type = node.expression;
   }
   if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') type = node.superClass;
-  while (type?.type === 'TSQualifiedName') type = type.left;
-  return type?.type === 'Identifier' ? type.name : null;
+  return leftmostName(type);
 }
 
 function findExportedLocals(
@@ -231,10 +230,15 @@ function declaredNames(node: ESTree.Node | null): string[] {
   if (node.type === 'VariableDeclaration') {
     return node.declarations.flatMap(({ id }) => boundNames(id));
   }
-  const id = 'id' in node ? node.id : null;
-  return id && typeof id === 'object' && 'name' in id && typeof id.name === 'string'
-    ? [id.name]
-    : [];
+  const id = 'id' in node && typeof node.id === 'object' ? node.id : null;
+  const name = leftmostName(id);
+  return name === null ? [] : [name];
+}
+
+function leftmostName(node: ESTree.Node | null): string | null {
+  let first = node;
+  while (first?.type === 'TSQualifiedName') first = first.left;
+  return first?.type === 'Identifier' ? first.name : null;
 }
 
 function boundNames(pattern: ESTree.Node | null): string[] {

@@ -461,3 +461,19 @@ export default ${value};
     });
   }
 });
+
+test('permits JSDoc in an exported namespace with a dotted name', () => {
+  check({
+    'src/index.ts': `
+/** Doc. */
+export namespace A.B {
+  /** Doc. */
+  export interface X {}
+  /** BAD-jsdoc */
+  interface Y {}
+}
+/** BAD-jsdoc */
+namespace C.D {}
+`,
+  });
+});
