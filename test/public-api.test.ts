@@ -447,3 +447,17 @@ test('permits JSDoc in a JavaScript module and in the declaration file next to i
     { entries: ['src/index.js'] },
   );
 });
+
+test('permits JSDoc on a default export that a type expression wraps', () => {
+  for (const value of ['plugin satisfies object', 'plugin as object', '(plugin as object)!']) {
+    check({
+      'src/index.ts': `
+/** Doc. */
+const plugin = { a: 1 };
+/** BAD-jsdoc */
+const other = 1;
+export default ${value};
+`,
+    });
+  }
+});

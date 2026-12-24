@@ -38,6 +38,14 @@ const PUBLIC_EXPRESSIONS = new Set([
   'ClassExpression',
 ]);
 
+const TYPE_WRAPPERS = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
+
 export function findPermittedJsDoc(
   sourceCode: SourceCode,
   program: ESTree.Program,
@@ -169,7 +177,7 @@ function findExportedLocals(
         }
       }
     }
-    const value = defaultExportOf(statement);
+    const value = unwrapType(defaultExportOf(statement));
     if (value?.type === 'Identifier' && exportedNames.has(DEFAULT_EXPORT)) locals.add(value.name);
   }
   return locals;
@@ -199,6 +207,14 @@ function defaultExportOf(statement: ESTree.Statement): ESTree.Node | null {
   if (statement.type === 'ExportDefaultDeclaration') return statement.declaration;
   if (statement.type === 'TSExportAssignment') return statement.expression;
   return null;
+}
+
+function unwrapType(node: ESTree.Node | null): ESTree.Node | null {
+  let value = node;
+  while (value && TYPE_WRAPPERS.has(value.type) && 'expression' in value) {
+    value = value.expression as ESTree.Node;
+  }
+  return value;
 }
 
 function nameOf(node: ESTree.ModuleExportName): string {
