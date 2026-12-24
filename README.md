@@ -93,7 +93,7 @@ For `public` and `exported`, JSDoc is also permitted on these parts of a permitt
 
 ### `allow`
 
-Comments that are permitted although they are not JSDoc. A comment that is the only content of an empty block, such as `catch { /* The cache is optional. */ }`, is always permitted, because the ESLint rule `no-empty` asks for it. Function bodies are not included.
+Comments that are permitted although they are not JSDoc. Comments in an empty block, such as `catch { /* The cache is optional. */ }`, are always permitted, because the ESLint rule `no-empty` asks for it. Function bodies are not included.
 
 - `licenses`: license headers before the first statement.
 - `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable`, `fallow-ignore` and coverage markers. Put the reason in the same comment: a `//` line after a directive is a separate comment. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. With `false`, a directive is reported also if it contains a link. In JavaScript files, directives include JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`. With `false`, these blocks follow the `jsdoc` option instead.

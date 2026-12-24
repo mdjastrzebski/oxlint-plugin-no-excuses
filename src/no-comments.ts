@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Comment, Context, ESTree, Rule } from '@oxlint/plugins';
 import {
-  fillsEmptyBlock,
   groupComments,
+  isInEmptyBlock,
   isJsDoc,
   judgeException,
   type CommentGroup,
@@ -49,8 +49,8 @@ function checkProgram(context: Context, program: ESTree.Program): void {
   for (const group of groupComments(comments, context.sourceCode.text)) {
     const verdict = judgeException(group, { allow: options.allow, codeStart, isJavaScript });
     if (verdict === 'permitted') continue;
+    if (verdict === 'comment' && isInEmptyBlock(context.sourceCode, group)) continue;
     if (verdict === 'comment' && isJsDoc(group[0])) rejectedJsDoc.push(group[0]);
-    else if (verdict === 'comment' && fillsEmptyBlock(context.sourceCode, group)) continue;
     else rejected.push({ group, messageId: verdict === 'reason' ? 'reason' : 'comment' });
   }
 

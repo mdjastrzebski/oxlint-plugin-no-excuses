@@ -171,7 +171,7 @@ a();
   }
 });
 
-test('permits a comment that is the only content of an empty block', () => {
+test('permits comments in an empty block', () => {
   check(`
 try {
   run();
@@ -181,6 +181,19 @@ try {
 if (a) {
   /* Nothing to do. */
 } else { // Nothing to do.
+}
+if (b) {
+  /** Nothing to do. */
+}
+if (c) {
+  // First.
+
+  // Second.
+  /* Third. */
+}
+if (d) {
+  run();
+  // BAD-comment
 }
 try {
   run();

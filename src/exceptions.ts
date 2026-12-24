@@ -46,15 +46,12 @@ export function judgeException(
   return isLicense || hasLink ? 'permitted' : 'comment';
 }
 
-export function fillsEmptyBlock(sourceCode: SourceCode, group: CommentGroup): boolean {
-  const start = group[0].range[0];
+export function isInEmptyBlock(sourceCode: SourceCode, group: CommentGroup): boolean {
   const end = (group.at(-1) ?? group[0]).range[1];
-  const isBetweenBraces =
-    /\{\s*$/.test(sourceCode.text.slice(Math.max(0, start - 200), start)) &&
-    /^\s*\}/.test(sourceCode.text.slice(end, end + 200));
-  if (!isBetweenBraces) return false;
-  const node = sourceCode.getNodeByRangeIndex(start);
-  return node?.type === 'BlockStatement' && !isFunction(node.parent);
+  const hasNoCodeAfter = /^\s*(?:\}|\/[/*])/.test(sourceCode.text.slice(end, end + 200));
+  if (!hasNoCodeAfter) return false;
+  const node = sourceCode.getNodeByRangeIndex(group[0].range[0]);
+  return node?.type === 'BlockStatement' && node.body.length === 0 && !isFunction(node.parent);
 }
 
 function isFunction(node: ESTree.Node): boolean {
