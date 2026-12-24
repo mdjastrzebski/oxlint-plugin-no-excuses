@@ -477,3 +477,24 @@ namespace C.D {}
 `,
   });
 });
+
+test('permits JSDoc on a local namespace that a public type extends', () => {
+  check({
+    'src/index.ts': `
+/** Doc. */
+declare namespace R {
+  /** Doc. */
+  export interface B { a: 1 }
+}
+export interface C extends R.B {}
+/** Doc. */
+declare namespace S {
+  /** Doc. */
+  export class D {}
+}
+export class E extends S.D {}
+/** BAD-jsdoc */
+declare namespace T {}
+`,
+  });
+});

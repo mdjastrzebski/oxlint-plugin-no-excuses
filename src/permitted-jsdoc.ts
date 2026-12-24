@@ -237,7 +237,9 @@ function declaredNames(node: ESTree.Node | null): string[] {
 
 function leftmostName(node: ESTree.Node | null): string | null {
   let first = node;
-  while (first?.type === 'TSQualifiedName') first = first.left;
+  while (first?.type === 'TSQualifiedName' || first?.type === 'MemberExpression') {
+    first = first.type === 'TSQualifiedName' ? first.left : first.object;
+  }
   return first?.type === 'Identifier' ? first.name : null;
 }
 
