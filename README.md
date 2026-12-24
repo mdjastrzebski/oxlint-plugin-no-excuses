@@ -1,8 +1,12 @@
 # oxlint-plugin-no-excuses
 
+**No excuses for sloppy code.**
+
 An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API.
 
-Agents (and humans) use comments to excuse unclear code. This plugin reports these comments and tells the author to improve the code instead: rename, extract a function, add a type or add a test. It cannot check that the code is better, or that no important information is lost. Review that part of each change. JSDoc on the public API stays, because it helps the people and agents that use the API.
+Agents (and humans) use comments to excuse unclear code. This plugin reports the comment and asks for a better name, a smaller function, a type or a test instead. JSDoc on your public API stays, because people and agents need it to use the API.
+
+The plugin finds comments. It cannot check that the new code is better, or that no important information is lost. Review that part of each change.
 
 The idea comes from Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
 
@@ -23,7 +27,11 @@ export function parseUrl() {}
 
 ## Setup
 
-The package is not on npm yet. It needs Node.js 22.18 or later, and is tested with Oxlint 1.99.
+```sh
+npm install --save-dev oxlint oxlint-plugin-no-excuses
+```
+
+The plugin needs Node.js 22.18 or later, and is tested with Oxlint 1.99. Oxlint JS plugins are in alpha, so a new Oxlint version can break the plugin.
 
 ```jsonc
 // .oxlintrc.json
@@ -126,13 +134,11 @@ Full Oxlint runs with only this rule, compared with a JS plugin that only reads 
 
 ```sh
 pnpm install
-pnpm test
-pnpm typecheck
-pnpm lint
 pnpm format
+pnpm validate
 ```
 
-`pnpm lint` runs this plugin on its own code.
+`pnpm validate` runs all checks: format, lint, type check and tests. `pnpm lint` runs this plugin on its own code.
 
 ## License
 

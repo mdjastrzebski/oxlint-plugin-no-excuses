@@ -1,8 +1,7 @@
 {
   "name": "oxlint-plugin-no-excuses",
   "version": "0.1.0",
-  "private": true,
-  "description": "Oxlint plugin that bans code comments, except JSDoc on your public API",
+  "description": "No excuses for sloppy code. An Oxlint plugin that bans code comments, except JSDoc on your public API.",
   "keywords": [
     "agents",
     "comments",
@@ -10,7 +9,10 @@
     "oxlint",
     "oxlint-plugin"
   ],
+  "homepage": "https://github.com/mdjastrzebski/oxlint-plugin-no-excuses#readme",
+  "bugs": "https://github.com/mdjastrzebski/oxlint-plugin-no-excuses/issues",
   "license": "MIT",
+  "author": "Maciej Jastrzębski",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mdjastrzebski/oxlint-plugin-no-excuses.git"
@@ -21,7 +23,6 @@
   "type": "module",
   "exports": {
     ".": {
-      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -32,15 +33,17 @@
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "prepack": "pnpm build",
+    "prepublishOnly": "pnpm validate",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "validate": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
   },
   "dependencies": {
+    "@oxlint/plugins": "^1.99.0",
     "oxc-parser": "^0.164.0",
     "oxc-resolver": "^11.25.1"
   },
   "devDependencies": {
-    "@oxlint/plugins": "^1.99.0",
     "@types/node": "^22.20.8",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
