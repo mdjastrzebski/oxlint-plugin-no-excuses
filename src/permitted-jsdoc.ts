@@ -49,6 +49,7 @@ export function findPermittedJsDoc(
   permitModuleDoc();
   for (const statement of findPublicStatements(program, exportedNames, candidates)) {
     permitBefore(statement);
+    permitSpecifiers(statement);
     permitMembers(statement);
   }
   return permitted;
@@ -67,6 +68,13 @@ export function findPermittedJsDoc(
   function permitBefore(node: ESTree.Node): void {
     const jsDoc = sourceCode.getCommentsBefore(firstPartOf(node)).findLast(isJsDoc);
     if (jsDoc) permitted.add(jsDoc.range[0]);
+  }
+
+  function permitSpecifiers(statement: ESTree.Statement): void {
+    if (statement.type !== 'ExportNamedDeclaration') return;
+    for (const specifier of statement.specifiers) {
+      if (isExported(nameOf(specifier.exported), exportedNames)) permitBefore(specifier);
+    }
   }
 
   function permitMembers(node: ESTree.Node): void {
@@ -146,8 +154,7 @@ function findExportedLocals(
   for (const statement of program.body) {
     if (statement.type === 'ExportNamedDeclaration' && !statement.source) {
       for (const { exported, local } of statement.specifiers) {
-        const exportedName = exported.type === 'Literal' ? exported.value : exported.name;
-        if (isExported(exportedName, exportedNames) && local.type === 'Identifier') {
+        if (isExported(nameOf(exported), exportedNames) && local.type === 'Identifier') {
           locals.add(local.name);
         }
       }
@@ -165,9 +172,15 @@ function isPublicStatement(
 ): boolean {
   if (defaultExportOf(statement)) return exportedNames.has(DEFAULT_EXPORT);
   if (statement.type === 'ExportNamedDeclaration') {
-    return declaredNames(statement.declaration).some(
-      (name) => localNames.has(name) || isExported(name, exportedNames),
+    return (
+      statement.specifiers.some(({ exported }) => isExported(nameOf(exported), exportedNames)) ||
+      declaredNames(statement.declaration).some(
+        (name) => localNames.has(name) || isExported(name, exportedNames),
+      )
     );
+  }
+  if (statement.type === 'ExportAllDeclaration') {
+    return statement.exported !== null && isExported(nameOf(statement.exported), exportedNames);
   }
   return declaredNames(statement).some((name) => localNames.has(name));
 }
@@ -176,6 +189,10 @@ function defaultExportOf(statement: ESTree.Statement): ESTree.Node | null {
   if (statement.type === 'ExportDefaultDeclaration') return statement.declaration;
   if (statement.type === 'TSExportAssignment') return statement.expression;
   return null;
+}
+
+function nameOf(node: ESTree.ModuleExportName): string {
+  return node.type === 'Literal' ? node.value : node.name;
 }
 
 function isExported(name: string, exportedNames: ReadonlySet<string>): boolean {

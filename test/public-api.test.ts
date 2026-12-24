@@ -71,6 +71,49 @@ export default Component;
   });
 });
 
+test('permits JSDoc on public re-export statements and export specifiers', () => {
+  check({
+    'src/index.ts': `
+/** Utilities. */
+export * as u from './u';
+/** Re-export. */
+export { a } from './u';
+export {
+  /** Specifier. */
+  b,
+  /** Default. */
+  c as default,
+} from './u';
+/** BAD-jsdoc */
+export * from './u';
+export * from './star';
+export { max } from './api';
+`,
+    'src/star.ts': `
+const schema = 1;
+/** @deprecated */
+export { schema as process };
+export { /** @deprecated */ schema as old };
+/** BAD-jsdoc */
+export { schema as default };
+`,
+    'src/api.ts': `
+const lte = 1;
+export {
+  /** @deprecated */
+  lte as max,
+  /** BAD-jsdoc */
+  lte as hidden,
+};
+/** BAD-jsdoc */
+export * as space from './u';
+/** BAD-jsdoc */
+export { a } from './u';
+`,
+    'src/u.ts': `export const a = 1,\n  b = 2,\n  c = 3;`,
+  });
+});
+
 test('stops at import cycles', () => {
   check({
     'src/index.ts': `export * from './a';`,
