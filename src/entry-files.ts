@@ -126,7 +126,8 @@ export function isTypeScriptSource(file: string): boolean {
 }
 
 function isBuildOutput(target: string, root: string): boolean {
-  if (/(?:^|\/)(?:dist|build|out)\//.test(target)) return true;
+  if (isTypeScriptSource(target)) return false;
+  if (/^(?!(?:\.\/)?src\/)(?:.*\/)?(?:dist|build|out)\//.test(target)) return true;
   const declarations = target.replace(/\.([cm]?)jsx?$/, '.d.$1ts');
   return declarations !== target && fs.existsSync(path.join(root, declarations));
 }

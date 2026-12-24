@@ -149,3 +149,13 @@ test('skips a package.json that is not valid JSON, such as a template', () => {
   });
   assert.deepEqual(summarize(problems), ['template/a.ts:1 jsdoc']);
 });
+
+test('accepts source folders with the name of a build folder', () => {
+  const problems = lint({
+    'package.json': pkg({ exports: { './a': './src/build/a.ts', './b': './src/out/b.js' } }),
+    'src/build/a.ts': DOC,
+    'src/out/b.js': DOC,
+    'src/c.ts': DOC,
+  });
+  assert.deepEqual(summarize(problems), ['src/c.ts:1 jsdoc']);
+});
