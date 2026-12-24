@@ -4,6 +4,8 @@ An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code commen
 
 Agents (and humans) use comments to excuse unclear code. This plugin reports these comments and tells the author to improve the code instead: rename, extract a function, add a type or add a test. It cannot check that the code is better, or that no important information is lost. Review that part of each change. JSDoc on the public API stays, because it helps the people and agents that use the API.
 
+The idea comes from Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
+
 ```ts
 // src/index.ts is the entrypoint
 export { createClient } from './client';
