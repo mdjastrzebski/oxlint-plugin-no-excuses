@@ -23,7 +23,11 @@ export function parseUrl() {}
 
 ## Setup
 
-The package is not on npm yet. It needs Node.js 22.18 or later, and is tested with Oxlint 1.99.
+```sh
+npm install --save-dev oxlint oxlint-plugin-no-excuses
+```
+
+The plugin needs Node.js 22.18 or later, and is tested with Oxlint 1.99. Oxlint JS plugins are in alpha, so a new Oxlint version can break the plugin.
 
 ```jsonc
 // .oxlintrc.json
@@ -132,7 +136,7 @@ pnpm lint
 pnpm format
 ```
 
-`pnpm lint` runs this plugin on its own code.
+`pnpm lint` runs this plugin on its own code. To publish a version, see [Releasing](docs/releasing.md).
 
 ## License
 

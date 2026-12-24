@@ -11,7 +11,7 @@
     "node": true
   },
   "rules": {
-    "no-excuses/no-comments": "error"
+    "no-excuses/no-comments": ["error", { "entries": ["src/index.ts"] }]
   },
   "ignorePatterns": ["dist"]
 }
