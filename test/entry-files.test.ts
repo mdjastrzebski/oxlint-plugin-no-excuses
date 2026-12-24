@@ -36,6 +36,21 @@ test('reads the entrypoints from `exports` in package.json', () => {
   ]);
 });
 
+test('expands a subpath pattern that starts at the package root', () => {
+  for (const [target, publicFile] of [
+    ['./*.ts', 'u.ts'],
+    ['./*/index.ts', 'u/index.ts'],
+  ] as const) {
+    const problems = lint({
+      'package.json': pkg({ exports: { '.': './index.ts', './*': target } }),
+      'index.ts': DOC,
+      [publicFile]: DOC,
+      'u/internal.js': DOC,
+    });
+    assert.deepEqual(summarize(problems), ['u/internal.js:1 jsdoc']);
+  }
+});
+
 test('uses the nearest package.json in a monorepo', () => {
   const problems = lint({
     'package.json': pkg({ private: true }),

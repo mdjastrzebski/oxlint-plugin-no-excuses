@@ -98,7 +98,9 @@ function matchesSubpath(pattern: string, subpath: string): boolean {
 }
 
 function matchFiles(pattern: string, cwd: string): string[] {
-  const candidates = /[*?{[]/.test(pattern) ? fs.globSync(pattern, { cwd }) : [pattern];
+  const candidates = /[*?{[]/.test(pattern)
+    ? fs.globSync(pattern, { cwd, exclude: ['**/node_modules'] })
+    : [pattern];
   return candidates
     .filter((file) => isSource(file) && !file.split(path.sep).includes('node_modules'))
     .map((file) => path.resolve(cwd, file))
@@ -117,8 +119,7 @@ function isBuildOutput(target: string, root: string): boolean {
 }
 
 function isCode(target: string): boolean {
-  const isWholePackage = target.startsWith('./*');
-  return !isWholePackage && (SOURCE.test(target) || !path.extname(target));
+  return target !== './*' && (SOURCE.test(target) || !path.extname(target));
 }
 
 function isSource(file: string): boolean {
