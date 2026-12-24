@@ -87,6 +87,16 @@ count++;
 - **Why it stays:** real references are usually part of a sentence, such as `(see issue #117)` in ky. A strict form would reject these. In ky, React Native Testing Library, hono, zod and valibot, this exception permits 70 comments. We read 13, and none was plain narration. Code from agents can be different.
 - **Possible fix:** require one form, for example `<reason> (<reference>)` on one line, or limit the number of lines.
 
+### Disable comments that also disable this rule
+
+```ts
+/* eslint-disable */
+// Not reported, and the missing reason is also not reported.
+```
+
+- **Effect:** `eslint-disable` or `oxlint-disable` without a rule name, or with `no-excuses/no-comments`, hides the reports of this rule. The same applies to one line, with `eslint-disable-line`.
+- **Cause:** Oxlint removes the reports. The plugin cannot prevent this.
+
 ### Weak reasons and license words
 
 - `// @ts-expect-error because` passes. The rule checks that a reason is present, not that it is useful.

@@ -101,6 +101,7 @@ These are the main limits. See [Known gaps](docs/known-gaps.md) for all of them,
 
 - **Types from other files:** if a public item uses a type from a different file, and no entrypoint exports that type, JSDoc on the type is reported. Inferred types and `typeof` have the same limit, also in the same file. Do not export a type only to keep its JSDoc. If its text is important, put it in the JSDoc of the public item.
 - **Object literals:** JSDoc on the properties of a public object is reported.
+- **Disable comments:** `eslint-disable` without a rule name also hides the reports of this rule.
 - **CommonJS:** the plugin does not read `module.exports`. It does read `export =`.
 - **Editors:** the plugin reads other files from the disk, at most one time every 2 seconds. Save a file to see the effect of a changed export.
 - **No autofix:** the code must be repaired, not only the comment deleted.
