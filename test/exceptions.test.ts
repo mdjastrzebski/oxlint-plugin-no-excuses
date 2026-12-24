@@ -35,6 +35,14 @@ a();
   );
   assert.deepEqual(summarize(lint({ 'a.ts': `// @ts-ignore\na();` })), ['a.ts:1 reason']);
   assert.deepEqual(summarize(lint({ 'a.ts': `/* v8 ignore next 3 */\na();` })), ['a.ts:1 reason']);
+  check(`
+// deno-lint-ignore no-explicit-any -- the library has no types
+a();
+// deno-lint-ignore no-explicit-any BAD-reason
+a();
+/* node:coverage ignore next 2 -- old browsers */
+a();
+`);
 });
 
 test('permits tool marks that have no place for a reason', () => {
@@ -45,6 +53,11 @@ test('permits tool marks that have no place for a reason', () => {
 export const a = /* @__PURE__ */ Object(1);
 import(/* webpackChunkName: "x" */ './x');
 // oxlint-enable no-console
+/* istanbul ignore stop */
+/* global window, document: writable */
+/* eslint no-console: "off" */
+// global state is slow BAD-comment
+//# sourceMappingURL=a.js.map
 `);
 });
 

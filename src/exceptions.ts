@@ -81,14 +81,31 @@ const JAVASCRIPT_TYPES = /^\*[*\s]*@(?:type|satisfies|typedef|import)\b/;
 const DIRECTIVES: Directive[] = [
   { pattern: /^[*\s]*[@#]__(?:PURE|NO_SIDE_EFFECTS|INLINE|NOINLINE|KEY)__/ },
   { pattern: /^[*\s]*(?:@vite-ignore|webpack[A-Z]\w*:|turbopack[A-Z]\w*:)/ },
-  { pattern: /^[*\s]*(?:prettier|oxfmt)-ignore\b/ },
+  { pattern: /^[*\s]*(?:prettier|oxfmt|dprint)-ignore\b/ },
   { pattern: /^[*\s]*(?:eslint|oxlint)-enable\b/ },
-  { pattern: /^[*\s]*@(?:jsx\w*\s|ts-check\b|(?:vitest|jest)-environment\b)/ },
+  { pattern: /^[*\s]*@(?:jsx\w*\s|ts-check\b|(?:no)?flow\b|bun\b|refresh reset\b)/ },
+  { pattern: /^[*\s]*@(?:vitest|jest)-environment\b/ },
+  { pattern: /^\s*globals?\s+[\w$]+(?:\s*:\s*\w+)?(?:\s*,\s*[\w$]+(?:\s*:\s*\w+)?)*\s*$/ },
+  { pattern: /^\s*(?:eslint-env\s|eslint\s+[\w@/-]+\s*:)/ },
+  { pattern: /^[*\s]*(?:(?:istanbul|v8|c8) ignore (?:stop|end)|node:coverage enable)\b/ },
+  { pattern: /^\s*biome-ignore-end\s/ },
   { pattern: /^\/\s*<(?:reference|amd-)/ },
   { pattern: /^[#@] ?source(?:Mapping)?URL=/ },
   {
     pattern: /^[*\s]*(?:eslint|oxlint)-disable(?:-next-line|-line)?\b/,
     reason: /\s--+\s*\S*\p{L}{2}/u,
+  },
+  {
+    pattern: /^\s*deno-lint-ignore(?:-file)?\b/,
+    reason: /\s--+\s*\S*\p{L}{2}/u,
+  },
+  {
+    pattern: /^\s*\$Flow(?:FixMe|ExpectedError|Issue)\b/,
+    reason: /\$Flow\w+(?:\[[\w-]+\])?[\s:(-]+\S*\p{L}{2}/u,
+  },
+  {
+    pattern: /^\s*node:coverage (?:disable|ignore next)\b/,
+    reason: /(?:disable|ignore next)(?:\s+\d+)?[\s:(-]+\S*\p{L}{2}/u,
   },
   {
     pattern: /^[*\s/]*@ts-(?:expect-error|ignore|nocheck)\b/,
@@ -100,7 +117,6 @@ const DIRECTIVES: Directive[] = [
   },
   {
     pattern: /^[*\s]*(?:istanbul|v8|c8) ignore\b/,
-    reason:
-      /ignore\s+(?:next|if|else|file|start|stop|end)(?:\s+\d+)?[\s:(-]+(?!@preserve)\S*\p{L}{2}/u,
+    reason: /ignore\s+(?:next|if|else|file|start)(?:\s+\d+)?[\s:(-]+(?!@preserve)\S*\p{L}{2}/u,
   },
 ];

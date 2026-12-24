@@ -84,7 +84,7 @@ For `public` and `exported`, JSDoc is also permitted on these parts of a permitt
 Comments that are permitted although they are not JSDoc:
 
 - `licenses`: license headers before the first statement.
-- `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Marks that have no place for a reason, such as `@__PURE__`, need no reason. In JavaScript files, this includes JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`.
+- `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable` and coverage markers. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. In JavaScript files, this includes JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`.
 - `links`: comments with a link to an issue, a pull request or an RFC, such as `https://github.com/o/r/issues/12`, `o/r#12`, `Fixes #12`, `(#12)` or `RFC 9110`. Consecutive `//` lines are one comment, so one link permits all of them.
 
 ### Tests, generated files and slow adoption
