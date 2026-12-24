@@ -725,3 +725,17 @@ export default function run() {}
 `,
   });
 });
+
+test('does not warn about an installed package that has only types or CommonJS', () => {
+  check({
+    'node_modules/@types/estree/index.d.ts': `export interface Node {}`,
+    'node_modules/@types/x__y/index.d.ts': `export interface Y {}`,
+    'node_modules/legacy/package.json': `{ "name": "legacy", "exports": { "require": "./i.js" } }`,
+    'src/index.ts': `
+export type { Node } from 'estree';
+export type { Y } from '@x/y';
+export * from 'legacy';
+`,
+    'src/a.ts': `/** BAD-jsdoc */\nexport const a = 1;`,
+  });
+});

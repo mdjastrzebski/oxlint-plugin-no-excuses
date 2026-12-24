@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { isBuiltin } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 import type { ESTree } from '@oxlint/plugins';
 import {
@@ -80,7 +80,7 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
 
   function visitReExport(file: string, { specifier, names }: ImportedBinding): void {
     const targets = resolve(file, specifier);
-    if (!targets) {
+    if (!targets && !isInstalledPackage(file, specifier)) {
       hasUnresolvedImports = true;
       unresolvedReExports.add(specifier);
     }
@@ -152,6 +152,23 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
       ? [target, implementation]
       : [target];
   }
+}
+
+function isInstalledPackage(importer: string, specifier: string): boolean {
+  const [scope = '', name = ''] = specifier.split('/');
+  const isScoped = scope.startsWith('@');
+  const packageName = isScoped ? `${scope}/${name}` : scope;
+  const typesName = isScoped ? `${scope.slice(1)}__${name}` : scope;
+  const directories = createRequire(importer).resolve.paths(specifier) ?? [];
+  return directories.some((directory) =>
+    [packageName, `@types/${typesName}`].some((folder) =>
+      isThirdParty(path.join(directory, folder)),
+    ),
+  );
+}
+
+function isThirdParty(folder: string): boolean {
+  return fs.existsSync(folder) && fs.realpathSync(folder).split(path.sep).includes('node_modules');
 }
 
 function findTypeSource(module: EcmaScriptModule, type: UsedType): ImportedBinding | null {
