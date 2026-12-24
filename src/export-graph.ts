@@ -76,10 +76,37 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
     if (!names.has(name)) pending.add(file);
     publicExports.set(file, names.add(name));
 
-    for (const entry of exportEntriesOf(file)) {
-      const source = findSource(readModule(file)!.module, entry, name, members);
-      if (source) visitReExport(file, source);
-    }
+    for (const source of findSources(file, name, members)) visitReExport(file, source);
+  }
+
+  function findSources(file: string, name: string, members: string[]): ImportedBinding[] {
+    const { module } = readModule(file) ?? {};
+    if (!module) return [];
+    const entries = exportEntriesOf(file);
+    const isExact = name !== EVERY_NAMED_EXPORT;
+    const explicit = entries.filter((entry) => isExact && exportNameOf(entry) === name);
+    const sources = (explicit.length > 0 ? explicit : entries)
+      .map((entry) => findSource(module, entry, name, members))
+      .filter((source) => source !== null);
+    if (!isExact || explicit.length > 0) return sources;
+    const providers = sources.filter(({ specifier }) =>
+      resolve(file, specifier)?.some((target) => provides(target, name)),
+    );
+    return providers.length > 0
+      ? providers
+      : sources.filter(({ specifier }) => !resolve(file, specifier));
+  }
+
+  function provides(file: string, name: string, checked = new Set<string>()): boolean {
+    if (checked.has(file)) return false;
+    checked.add(file);
+    return parse(file).module.staticExports.some(({ entries }) =>
+      entries.some((entry) => {
+        if (entry.exportName.kind !== 'None') return exportNameOf(entry) === name;
+        const targets = entry.moduleRequest && resolve(file, entry.moduleRequest.value);
+        return targets?.some((target) => provides(target, name, checked)) ?? false;
+      }),
+    );
   }
 
   function visitReExport(file: string, { specifier, names, members }: ImportedBinding): void {
@@ -142,6 +169,12 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
     return parsed;
   }
 
+  function parse(file: string): ParseResult {
+    const parsed = readModule(file) ?? parseSync(file, fs.readFileSync(file, 'utf8'));
+    modules.set(file, parsed);
+    return parsed;
+  }
+
   function resolve(file: string, specifier: string): string[] | null {
     const target = resolver.resolveFileSync(file, specifier).path;
     if (!target && isBuiltin(specifier)) return [];
@@ -192,13 +225,16 @@ function findSource(
     return specifier && name !== DEFAULT_EXPORT ? { specifier, names: [name], members } : null;
   }
 
-  const exportName =
-    entry.exportName.kind === 'Default' ? DEFAULT_EXPORT : (entry.exportName.name ?? '');
+  const exportName = exportNameOf(entry);
   const isRequested =
     exportName === name || (name === EVERY_NAMED_EXPORT && exportName !== DEFAULT_EXPORT);
   if (!isRequested) return null;
   if (!specifier) return findImport(module, entry.localName.name, members);
   return bindImport(specifier, entry.importName, members);
+}
+
+function exportNameOf({ exportName }: StaticExportEntry): string | null {
+  return exportName.kind === 'Default' ? DEFAULT_EXPORT : exportName.name;
 }
 
 function findImport(

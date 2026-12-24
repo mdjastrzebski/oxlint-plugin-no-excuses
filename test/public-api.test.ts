@@ -768,3 +768,28 @@ export interface Unused {}
 `,
   });
 });
+
+test('follows `export *` of an internal barrel only to the used type', () => {
+  check({
+    'src/index.ts': `
+import type { O, Own } from './barrel';
+export const x = (o: O, own: Own) => 1;
+`,
+    'src/barrel.ts': `
+export * from './nested';
+export * from './z';
+export * from 'missing';
+/** Own. */
+export interface Own {}
+`,
+    'src/nested.ts': `export * from './o';\nexport * from './nested';`,
+    'src/o.ts': `/** O. */\nexport interface O {}`,
+    'src/z.ts': `
+export const z = 1;
+declare global {
+  /** BAD-jsdoc */
+  interface Z {}
+}
+`,
+  });
+});
