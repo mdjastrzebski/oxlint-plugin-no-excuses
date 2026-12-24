@@ -187,6 +187,7 @@ function isPublicStatement(
   exportedNames: ReadonlySet<string>,
   localNames: ReadonlySet<string>,
 ): boolean {
+  if (isAugmentation(statement)) return true;
   if (defaultExportOf(statement)) return exportedNames.has(DEFAULT_EXPORT);
   if (statement.type === 'ExportNamedDeclaration') {
     return (
@@ -206,6 +207,11 @@ function defaultExportOf(statement: ESTree.Statement): ESTree.Node | null {
   if (statement.type === 'ExportDefaultDeclaration') return statement.declaration;
   if (statement.type === 'TSExportAssignment') return statement.expression;
   return null;
+}
+
+function isAugmentation(statement: ESTree.Statement): boolean {
+  if (statement.type !== 'TSModuleDeclaration') return false;
+  return statement.kind === 'global' || statement.id.type === 'Literal';
 }
 
 function unwrapType(node: ESTree.Node | null): ESTree.Node | null {

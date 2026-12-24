@@ -498,3 +498,24 @@ declare namespace T {}
 `,
   });
 });
+
+test('permits JSDoc in module and global augmentations of a public file only', () => {
+  const augmentations = `
+export const a = 1;
+declare global {
+  /** Doc. */
+  interface Window {
+    /** Doc. */
+    a: 1;
+  }
+}
+declare module 'x' {
+  /** Doc. */
+  interface Y {}
+}
+`;
+  check({
+    'src/index.ts': augmentations,
+    'src/internal.ts': augmentations.replaceAll('Doc.', 'BAD-jsdoc'),
+  });
+});
