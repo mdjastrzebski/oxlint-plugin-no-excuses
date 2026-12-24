@@ -687,3 +687,15 @@ declare global {
 `,
   });
 });
+
+test('warns about a subpath of a package that `entries` includes', () => {
+  const files = {
+    'a/package.json': `{ "name": "@x/a" }`,
+    'a/src/index.ts': `export * from '@x/b/extra';`,
+    'b/package.json': `{ "name": "@x/b" }`,
+    'b/src/index.ts': `export const b = 1;`,
+    'b/src/extra.ts': `/** BAD-unresolved */\nexport const extra = 1;`,
+  };
+  const entries = ['*/src/index.ts'];
+  assert.deepEqual(summarize(lint(files, { entries })), expectedProblems(files));
+});

@@ -77,7 +77,7 @@ function buildGraph(files: string[]): ExportGraph {
 
   const checkedPackages = files.map(packageNameOf);
   const unresolvedReExports = graph.unresolvedReExports.filter(
-    (specifier) => !checkedPackages.some((name) => name && `${specifier}/`.startsWith(`${name}/`)),
+    (specifier) => !checkedPackages.includes(specifier),
   );
   return { ...graph, unresolvedReExports };
 }
