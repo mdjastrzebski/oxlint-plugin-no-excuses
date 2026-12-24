@@ -134,13 +134,11 @@ Full Oxlint runs with only this rule, compared with a JS plugin that only reads 
 
 ```sh
 pnpm install
-pnpm test
-pnpm typecheck
-pnpm lint
 pnpm format
+pnpm validate
 ```
 
-`pnpm lint` runs this plugin on its own code.
+`pnpm validate` runs all checks: format, lint, type check and tests. `pnpm lint` runs this plugin on its own code.
 
 ## License
 
