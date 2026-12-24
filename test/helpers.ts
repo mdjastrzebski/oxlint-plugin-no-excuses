@@ -11,6 +11,7 @@ const PLUGIN = path.join(PROJECT, 'src/index.ts');
 
 const MESSAGES = {
   'Comment not allowed': 'comment',
+  'JSDoc not allowed here: this item does not seem': 'unresolved',
   'JSDoc not allowed': 'jsdoc',
   'Directive without': 'reason',
   'Cannot check JSDoc': 'entries',

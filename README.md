@@ -87,16 +87,16 @@ For `public` and `exported`, JSDoc is also permitted on these parts of a permitt
 
 - Members of classes, interfaces, object types, enums and namespaces. `private` and `#private` members are not included.
 - Parameters and types in function signatures.
-- Types in the same file that a permitted item uses in its signature, its members, `extends` or `implements`. An export is not necessary.
-- `declare global` and `declare module 'x'` blocks in a file with public exports.
+- Types that a permitted item uses in its signature, its members, `extends` or `implements`, also in other files. An export from an entrypoint is not necessary.
+- `declare global` and `declare module 'x'` blocks in a file with public exports, or in a file that a public file loads with a side-effect import, such as `import './extend-expect'`.
 - A `@module` or `@packageDocumentation` block at the top of an entrypoint.
 
 ### `allow`
 
-Comments that are permitted although they are not JSDoc:
+Comments that are permitted although they are not JSDoc. A comment that is the only content of an empty block, such as `catch { /* The cache is optional. */ }`, is always permitted, because the ESLint rule `no-empty` asks for it. Function bodies are not included.
 
 - `licenses`: license headers before the first statement.
-- `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable` and coverage markers. Put the reason in the same comment: a `//` line after a directive is a separate comment. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. With `false`, a directive is reported also if it contains a link. In JavaScript files, directives include JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`. With `false`, these blocks follow the `jsdoc` option instead.
+- `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable`, `fallow-ignore` and coverage markers. Put the reason in the same comment: a `//` line after a directive is a separate comment. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. With `false`, a directive is reported also if it contains a link. In JavaScript files, directives include JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`. With `false`, these blocks follow the `jsdoc` option instead.
 - `links`: comments with a link to an issue, a pull request or an RFC, such as `https://github.com/o/r/issues/12`, `o/r#12`, `Fixes #12`, `(#12)` or `RFC 9110`. Consecutive `//` lines are one comment, so one link permits all of them. A link can also be the reason of a directive.
 
 ### Tests, generated files and slow adoption
@@ -107,7 +107,8 @@ Use the Oxlint configuration: `overrides`, `ignorePatterns` or the severity `war
 
 These are the main limits. See [Known gaps](docs/known-gaps.md) for all of them, with causes and possible fixes.
 
-- **Types from other files:** if a public item uses a type from a different file, and no entrypoint exports that type, JSDoc on the type is reported. Inferred types and `typeof` have the same limit, also in the same file. Do not export a type only to keep its JSDoc. If its text is important, put it in the JSDoc of the public item.
+- **Inferred types and `typeof`:** if a public item uses a type only in this way, and no entrypoint exports that type, JSDoc on the type is reported. Do not export a type only to keep its JSDoc. If its text is important, put it in the JSDoc of the public item.
+- **Packages that are not installed or built:** the plugin cannot follow a re-export that it cannot find. The report then names the import. In a monorepo, install the dependencies, and add the source entrypoint of each package to `entries`.
 - **Object literals:** JSDoc on the properties of a public object is reported.
 - **Disable comments:** `eslint-disable` without a rule name also hides the reports of this rule.
 - **CommonJS:** the plugin does not read `module.exports`. It does read `export =`.
@@ -116,19 +117,18 @@ These are the main limits. See [Known gaps](docs/known-gaps.md) for all of them,
 
 ## How it works
 
-The plugin parses the entrypoints with `oxc-parser` and follows the re-exports with `oxc-resolver`. It does not use TypeScript at runtime, so it stays fast.
+The plugin parses the entrypoints with `oxc-parser` and follows the re-exports and the types that public items use with `oxc-resolver`. It does not use TypeScript at runtime, so it stays fast.
 
-Full Oxlint runs with only this rule, compared with a JS plugin that only reads the comments (median of 7 runs, 4 CPU cores, test files not included):
+Full Oxlint runs with only this rule, compared with a JS plugin that only reads the comments (median of 5 runs, 4 CPU cores, test files not included):
 
-| Library          | Minimal JS plugin | This plugin |
-| ---------------- | ----------------- | ----------- |
-| zustand          | 0.13 s            | 0.18 s      |
-| vue runtime-core | 0.20 s            | 0.32 s      |
-| hono             | 0.23 s            | 0.38 s      |
-| valibot          | 0.24 s            | 0.42 s      |
-| date-fns         | 0.32 s            | 0.50 s      |
-| zod              | 0.30 s            | 0.47 s      |
-| effect           | 1.03 s            | 2.13 s      |
+| Library      | Minimal JS plugin | This plugin |
+| ------------ | ----------------- | ----------- |
+| RNTL         | 0.20 s            | 0.28 s      |
+| zod          | 0.40 s            | 0.81 s      |
+| effect       | 0.96 s            | 2.21 s      |
+| agent-device | 1.65 s            | 2.70 s      |
+
+RNTL is React Native Testing Library.
 
 ## Development
 

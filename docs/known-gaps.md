@@ -9,22 +9,6 @@ When you close a gap, add a test, remove the entry here, and update the limits i
 
 ## False reports
 
-### Types from other files
-
-```ts
-// src/index.ts
-import type { Options } from './options';
-export function connect(options: Options) {}
-
-// src/options.ts
-/** Reported, because no entrypoint exports `Options`. */
-export interface Options {}
-```
-
-- **Cause:** the export graph follows exports only. It does not know which types a signature uses. `src/permitted-jsdoc.ts` finds used types, but only in the file that Oxlint checks.
-- **Decision:** wait until real use shows that this is a problem. Do not rebuild the type analysis of TypeScript step by step.
-- **Possible fix:** in `src/export-graph.ts`, collect the types that public signatures use, and visit their files. The graph must then read the syntax tree of each public file, not only its imports and exports. Measure the time on a large library, such as effect.
-
 ### Inferred types, `typeof` and mixins
 
 ```ts
@@ -42,13 +26,21 @@ export class Client extends mix(Base) {}
 ```
 
 - **Cause:** the plugin uses syntax only. It has no type information.
-- **Possible fix:** `typeof` is easy: read `TSTypeQuery` in `usedTypeName`, and also permit values. Inferred types need the TypeScript API, which is slower.
+- **Possible fix:** `typeof` is easy: read `TSTypeQuery` in `typeExpressionOf` in `src/public-statements.ts`, and also permit values. Inferred types need the TypeScript API, which is slower.
+
+### Built packages of a monorepo
+
+If an entrypoint re-exports a workspace package, and the `exports` of that package point to build output, JSDoc in its source files is reported.
+
+- **Cause:** the import resolves to a file such as `lib/index.d.ts`, not to `src/index.ts`. If the package is not built, the report names the import. If it is built, there is no such message.
+- **Workaround:** add the source entrypoint of the package to `entries`.
+- **Related:** a type import that the plugin cannot find gives no message, because packages with types only, such as `estree`, often do not resolve.
 
 ### Object literals
 
 JSDoc on the properties of a public object is reported. This includes the argument of a call, such as `export default defineConfig({ ... })`.
 
-- **Cause:** `isImplementation` in `src/permitted-jsdoc.ts` treats object expressions as implementation.
+- **Cause:** `isImplementation` in `src/public-statements.ts` treats object expressions as implementation.
 - **Possible fix:** permit the direct properties of an exported object. Do not permit JSDoc in call arguments or function bodies.
 
 ### JavaScript that is compiled from JavaScript
@@ -97,6 +89,12 @@ count++;
 - **Effect:** `eslint-disable` or `oxlint-disable` without a rule name, or with `no-excuses/no-comments`, hides the reports of this rule. The same applies to one line, with `eslint-disable-line`.
 - **Cause:** Oxlint removes the reports. The plugin cannot prevent this.
 
+### Comments in empty blocks
+
+`catch { /* anything */ }` passes. The rule checks that the block is empty, not that the comment gives a useful reason.
+
+- **Why it stays:** `no-empty` reports the block without the comment, so an author cannot satisfy both rules.
+
 ### Weak reasons and license words
 
 - `// @ts-expect-error because` passes. The rule checks that a reason is present, not that it is useful.
@@ -120,7 +118,7 @@ interface T {}
 export function identity<T>(value: T) {}
 ```
 
-- **Cause:** `usedTypeName` compares names and ignores scopes.
+- **Cause:** `findPublicStatements` compares names and ignores scopes.
 
 ## Maintenance risks
 

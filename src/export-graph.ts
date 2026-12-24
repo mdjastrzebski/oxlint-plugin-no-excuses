@@ -1,10 +1,20 @@
 import fs from 'node:fs';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
-import { parseSync, type EcmaScriptModule, type StaticExportEntry } from 'oxc-parser';
+import type { ESTree } from '@oxlint/plugins';
+import {
+  parseSync,
+  type EcmaScriptModule,
+  type ParseResult,
+  type StaticExportEntry,
+} from 'oxc-parser';
 import { ResolverFactory } from 'oxc-resolver';
-
-export const EVERY_NAMED_EXPORT = '*';
-export const DEFAULT_EXPORT = 'default';
+import {
+  DEFAULT_EXPORT,
+  EVERY_NAMED_EXPORT,
+  findPublicStatements,
+  type UsedType,
+} from './public-statements.ts';
 
 export type PublicExports = ReadonlyMap<string, ReadonlySet<string>>;
 
@@ -12,6 +22,7 @@ export interface ExportGraph {
   publicExports: PublicExports;
   readFiles: string[];
   hasUnresolvedImports: boolean;
+  unresolvedReExports: string[];
 }
 
 interface ImportedBinding {
@@ -32,46 +43,104 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
     conditionNames: ['import', 'types'],
   });
   const publicExports = new Map<string, Set<string>>();
-  const modules = new Map<string, EcmaScriptModule | null>();
+  const modules = new Map<string, ParseResult | null>();
+  const pending = new Set<string>();
   let hasUnresolvedImports = false;
+  const unresolvedReExports = new Set<string>();
 
   for (const file of entryFiles) {
     visit(file, EVERY_NAMED_EXPORT);
     visit(file, DEFAULT_EXPORT);
   }
-  return { publicExports, readFiles: [...modules.keys()], hasUnresolvedImports };
+  for (const file of pending) {
+    pending.delete(file);
+    visitUsedTypes(file);
+    visitSideEffectImports(file);
+  }
+  return {
+    publicExports,
+    readFiles: [...modules.keys()],
+    hasUnresolvedImports,
+    unresolvedReExports: [...unresolvedReExports],
+  };
 
   function visit(file: string, name: string): void {
     const names = publicExports.get(file) ?? new Set();
     if (names.has(name)) return;
     publicExports.set(file, names.add(name));
+    pending.add(file);
 
-    const module = readModule(file);
-    if (!module) return;
-    for (const entry of module.staticExports.flatMap((statement) => statement.entries)) {
-      const source = findSource(module, entry, name);
+    for (const entry of exportEntriesOf(file)) {
+      const source = findSource(readModule(file)!.module, entry, name);
+      if (source) visitReExport(file, source);
+    }
+  }
+
+  function visitReExport(file: string, { specifier, names }: ImportedBinding): void {
+    const targets = resolve(file, specifier);
+    if (!targets) {
+      hasUnresolvedImports = true;
+      unresolvedReExports.add(specifier);
+    }
+    for (const target of targets ?? []) {
+      for (const name of names) visit(target, name);
+    }
+  }
+
+  function visitUsedTypes(file: string): void {
+    const parsed = readModule(file);
+    if (!parsed) return;
+    const { outsideTypes } = findPublicStatements(
+      parsed.program as unknown as ESTree.Program,
+      publicExports.get(file)!,
+      /\.d\.[cm]?ts$/.test(file),
+    );
+    for (const type of outsideTypes) {
+      const source = findTypeSource(parsed.module, type);
       if (!source) continue;
-      for (const target of resolve(file, source.specifier)) {
-        for (const sourceName of source.names) visit(target, sourceName);
+      for (const target of resolve(file, source.specifier) ?? []) {
+        for (const name of source.names) visit(target, name);
       }
     }
   }
 
-  function readModule(file: string): EcmaScriptModule | null {
-    let module = modules.get(file);
-    if (module === undefined) {
-      const text = fs.readFileSync(file, 'utf8');
-      module = /\bfrom\b/.test(text) ? parseSync(file, text).module : null;
-      modules.set(file, module);
+  function visitSideEffectImports(file: string): void {
+    for (const statement of readModule(file)?.module.staticImports ?? []) {
+      if (statement.entries.length === 0) visitAugmentations(file, statement.moduleRequest.value);
     }
-    return module;
   }
 
-  function resolve(file: string, specifier: string): string[] {
+  function visitAugmentations(importer: string, specifier: string): void {
+    for (const file of resolve(importer, specifier) ?? []) {
+      if (publicExports.has(file)) continue;
+      publicExports.set(file, new Set());
+      pending.add(file);
+      for (const { moduleRequest } of exportEntriesOf(file)) {
+        if (moduleRequest) visitAugmentations(file, moduleRequest.value);
+      }
+    }
+  }
+
+  function exportEntriesOf(file: string): StaticExportEntry[] {
+    return readModule(file)?.module.staticExports.flatMap(({ entries }) => entries) ?? [];
+  }
+
+  function readModule(file: string): ParseResult | null {
+    let parsed = modules.get(file);
+    if (parsed === undefined) {
+      const text = fs.readFileSync(file, 'utf8');
+      parsed = /\b(?:from|import)\b/.test(text) ? parseSync(file, text) : null;
+      modules.set(file, parsed);
+    }
+    return parsed;
+  }
+
+  function resolve(file: string, specifier: string): string[] | null {
+    if (isBuiltin(specifier)) return [];
     const target = resolver.resolveFileSync(file, specifier).path;
     if (!target) {
-      hasUnresolvedImports = true;
-      return [];
+      hasUnresolvedImports ||= specifier.startsWith('.');
+      return null;
     }
     const isSource = /\.[cm]?[jt]sx?$/.test(target);
     if (!isSource || target.split(path.sep).includes('node_modules')) return [];
@@ -80,6 +149,15 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
       ? [target, implementation]
       : [target];
   }
+}
+
+function findTypeSource(module: EcmaScriptModule, type: UsedType): ImportedBinding | null {
+  if (type.kind === 'import') {
+    return { specifier: type.specifier, names: [type.member ?? DEFAULT_EXPORT] };
+  }
+  const source = findImport(module, type.root);
+  const isNamespace = source?.names.includes(EVERY_NAMED_EXPORT);
+  return source && isNamespace && type.member ? { ...source, names: [type.member] } : source;
 }
 
 function findSource(

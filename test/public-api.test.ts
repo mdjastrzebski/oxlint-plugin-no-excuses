@@ -348,7 +348,7 @@ interface Internal {
 const Retry = 1;
 `,
     'src/imported.ts': `
-/** BAD-jsdoc */
+/** Imported. */
 export interface Imported {}
 `,
   });
@@ -537,5 +537,127 @@ const
   /** BAD-jsdoc */
   e = 1;
 `,
+  });
+});
+
+test('permits JSDoc on types of other files that the public API uses', () => {
+  check({
+    'src/index.ts': `
+import type { Options as ConnectOptions } from './options';
+import type * as Results from './results';
+import Base from './base';
+import type { Hidden } from './hidden';
+
+export function connect(options: ConnectOptions): Results.Success {
+  const local: Hidden = options;
+  return local;
+}
+export class Client extends Base {
+  private hidden?: Hidden;
+}
+export type Lazy = import('./lazy').Lazy;
+`,
+    'src/options.ts': `
+import type { Retry } from './retry';
+/** Options. */
+export interface Options extends Shared {
+  /** Retry. */
+  retry?: Retry;
+}
+/** Shared. */
+interface Shared {}
+/** BAD-jsdoc */
+export interface Unused {}
+`,
+    'src/retry.ts': `export type { Retry } from './retry-type';`,
+    'src/retry-type.ts': `
+import type { Options } from './options';
+/** Retry. */
+export interface Retry {
+  /** Limit. */
+  limit: number;
+  parent: Options;
+}
+`,
+    'src/results.ts': `
+/** Success. */
+export type Success = string;
+/** BAD-jsdoc */
+export type Failure = string;
+`,
+    'src/base.ts': `
+/** Base. */
+export default class {
+  /** Closes. */
+  close() {}
+}
+`,
+    'src/lazy.ts': `
+/** Lazy. */
+export interface Lazy {}
+`,
+    'src/hidden.ts': `
+/** BAD-jsdoc */
+export interface Hidden {}
+`,
+  });
+});
+
+test('follows side-effect imports to augmentations, but not to other exports', () => {
+  check({
+    'src/index.ts': `import './extend';\nimport { helper } from './helper';\nhelper();`,
+    'src/extend.ts': `
+export type * from './types';
+/** BAD-jsdoc */
+export const extend = 1;
+`,
+    'src/types.ts': `
+import type { Style } from './style';
+/** Matchers. */
+export interface Matchers<R> {
+  /** Checks the style. */
+  toHaveStyle(style: Style): R;
+}
+/** BAD-jsdoc */
+export interface Unused {}
+declare global {
+  /** Global matchers. */
+  interface GlobalMatchers<R> extends Matchers<R> {}
+}
+`,
+    'src/style.ts': `
+/** Style. */
+export interface Style {}
+`,
+    'src/helper.ts': `
+/** BAD-jsdoc */
+export const helper = () => {};
+`,
+  });
+});
+
+test('warns that JSDoc reports can be wrong when a re-export is not found', () => {
+  check({
+    'src/index.ts': `export * from 'missing/sub';\nexport * from 'node:path';`,
+    'src/a.ts': `/** BAD-unresolved */\nexport const a = 1;`,
+  });
+});
+
+test('does not warn about a re-export of a package that `entries` includes', () => {
+  const files = {
+    'a/package.json': `{ "name": "@x/a" }`,
+    'a/src/index.ts': `export * from '@x/b';`,
+    'b/package.json': `{ "name": "@x/b" }`,
+    'b/src/index.ts': `/** Doc. */\nexport const b = 1;`,
+    'b/src/internal.ts': `/** BAD-jsdoc */\nexport const internal = 1;`,
+  };
+  const entries = ['*/src/index.ts'];
+  assert.deepEqual(summarize(lint(files, { entries })), expectedProblems(files));
+});
+
+test('does not warn about an import of a type that is not found', () => {
+  check({
+    'src/index.ts': `import type { M } from 'missing';\nexport const m = (value: M) => value;`,
+    'src/a.ts': `/** BAD-jsdoc */\nexport const a = 1;`,
   });
 });
