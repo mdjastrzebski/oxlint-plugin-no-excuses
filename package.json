@@ -1,0 +1,52 @@
+{
+  "name": "oxlint-plugin-no-excuses",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Oxlint plugin that bans code comments, except JSDoc on your public API",
+  "keywords": [
+    "agents",
+    "comments",
+    "jsdoc",
+    "oxlint",
+    "oxlint-plugin"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mdjastrzebski/oxlint-plugin-no-excuses.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "prepack": "pnpm build",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "oxc-parser": "^0.164.0",
+    "oxc-resolver": "^11.25.1"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "^1.99.0",
+    "@types/node": "^22.20.8",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -1,0 +1,541 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { expectedProblems, lint, summarize } from './helpers.ts';
+import type { NoCommentsOptions } from '../src/options.ts';
+
+const ENTRY: NoCommentsOptions = { entries: ['src/index.ts'] };
+
+function check(files: Record<string, string>, options: NoCommentsOptions = ENTRY): void {
+  assert.deepEqual(summarize(lint(files, options)), expectedProblems(files));
+}
+
+test('permits JSDoc only on items that the entrypoint exports', () => {
+  check({
+    'src/index.ts': `export { createClient, helper as renamed } from './client';`,
+    'src/client.ts': `
+/** Creates a client. */
+export function createClient() {
+  // BAD-comment
+  return 1; /* BAD-comment */
+}
+/** Renamed. */
+export const helper = 1;
+/** BAD-jsdoc */
+export function parseUrl() {}
+/** BAD-jsdoc */
+function local() {}
+local();
+`,
+  });
+});
+
+test('follows star, namespace, default and import-then-export re-exports', () => {
+  check({
+    'src/index.ts': `
+import imported, { named as local } from './imported.js';
+import * as space from './space';
+export * from './star';
+export * as nested from './nested';
+export { default as Component } from './component';
+export { local, space };
+export default imported;
+`,
+    'src/imported.ts': `
+/** Default. */
+export default function main() {}
+/** Named. */
+export const named = 1;
+/** BAD-jsdoc */
+export const unused = 1;
+`,
+    'src/star.ts': `
+/** Star. */
+export const star = 1;
+/** BAD-jsdoc */
+export default 1;
+`,
+    'src/nested.ts': `
+export * from './deep';
+/** Nested default. */
+export default 1;
+`,
+    'src/deep.ts': `/** Deep. */\nexport const deep = 1;`,
+    'src/space.ts': `/** Space. */\nexport const a = 1;`,
+    'src/component.ts': `
+/** Component. */
+const Component = 1;
+/** BAD-jsdoc */
+export const other = 1;
+export default Component;
+`,
+  });
+});
+
+test('permits JSDoc on public re-export statements and export specifiers', () => {
+  check({
+    'src/index.ts': `
+/** Utilities. */
+export * as u from './u';
+/** Re-export. */
+export { a } from './u';
+export {
+  /** Specifier. */
+  b,
+  /** Default. */
+  c as default,
+} from './u';
+/** BAD-jsdoc */
+export * from './u';
+export * from './star';
+export { max } from './api';
+`,
+    'src/star.ts': `
+const schema = 1;
+/** @deprecated */
+export { schema as process };
+export { /** @deprecated */ schema as old };
+/** BAD-jsdoc */
+export { schema as default };
+`,
+    'src/api.ts': `
+const lte = 1;
+export {
+  /** @deprecated */
+  lte as max,
+  /** BAD-jsdoc */
+  lte as hidden,
+};
+/** BAD-jsdoc */
+export * as space from './u';
+/** BAD-jsdoc */
+export { a } from './u';
+`,
+    'src/u.ts': `export const a = 1,\n  b = 2,\n  c = 3;`,
+  });
+});
+
+test('stops at import cycles', () => {
+  check({
+    'src/index.ts': `export * from './a';`,
+    'src/a.ts': `export * from './b';\n/** A. */\nexport const a = 1;`,
+    'src/b.ts': `export * from './a';\n/** B. */\nexport const b = 1;`,
+  });
+});
+
+test('permits JSDoc on public members of classes, interfaces, types, enums and namespaces', () => {
+  check({
+    'src/index.ts': `export { A, B, type I, type T, E, N } from './a';`,
+    'src/a.ts': `
+/** Class. */
+export class A {
+  /** Field. */
+  x = 1;
+  /** BAD-jsdoc */
+  private y = 2;
+  /** BAD-jsdoc */
+  #z = 3;
+  constructor(
+    /** Parameter property. */
+    public p: number,
+    /** BAD-jsdoc */
+    private q: number,
+  ) {}
+  /** Method. */
+  m(options: {
+    /** Inline option. */
+    a: string;
+  }) {
+    /** BAD-jsdoc */
+    return this.y + this.#z + this.q;
+  }
+}
+/** Abstract. */
+export abstract class B {
+  /** Abstract field. */
+  abstract x: number;
+  /** Abstract method. */
+  abstract m(): void;
+}
+/** Interface. */
+export interface I {
+  /** Property. */
+  a: {
+    /** Nested. */
+    b: number;
+  };
+  /** Method. */
+  m(): void;
+}
+export type T = Readonly<{
+  /** In a generic. */
+  k: 1;
+}>;
+export enum E {
+  /** Enum member. */
+  One,
+}
+export namespace N {
+  /** In a namespace. */
+  export interface P {
+    /** Member. */
+    q: 1;
+  }
+  /** BAD-jsdoc */
+  const h = 1;
+}
+/** BAD-jsdoc */
+export interface Hidden {
+  /** BAD-jsdoc */
+  a: 1;
+}
+`,
+  });
+});
+
+test('permits JSDoc on members that an ambient namespace exports without `export`', () => {
+  check({
+    'src/index.ts': `
+export declare namespace N {
+  /** Interface. */
+  interface X {
+    /** Member. */
+    a: 1;
+  }
+  /** Function. */
+  function f(): void;
+  namespace M {
+    /** Nested. */
+    const c: 1;
+  }
+}
+export declare namespace Listed {
+  /** BAD-jsdoc */
+  interface Hidden {}
+  interface Shown {}
+  export { Shown };
+}
+export namespace Plain {
+  /** BAD-jsdoc */
+  interface Local {}
+}
+export * from './types';
+`,
+    'src/types.d.ts': `
+export namespace D {
+  /** Declaration file. */
+  interface X {}
+}
+`,
+  });
+});
+
+test('permits JSDoc in the signature of a public function, but not in its body', () => {
+  check({
+    'src/index.ts': `
+/** First overload. */
+export function f(a: string): string;
+/** Second overload. */
+export function f(a: number): number;
+export function f(a: unknown) {
+  return a;
+}
+export const g = (options: {
+  /** Option. */
+  a: string;
+}) => {
+  /** BAD-jsdoc */
+  return options;
+};
+export const h = {
+  /** BAD-jsdoc */
+  a: 1,
+};
+/** Destructured. */
+export const { x, y: [z] } = { x: 1, y: [2] };
+`,
+  });
+});
+
+test('permits JSDoc on the parameters of public signatures only', () => {
+  check({
+    'src/index.ts': `
+export function connect(
+  /** The server address. */
+  url: string,
+  /** Port. */ port = 80,
+  /** Options. */ { retry }: { retry?: number } = {},
+  /** Rest. */ ...rest: string[]
+) {
+  const local = (/** BAD-jsdoc */ a: string) => a;
+  function inner(/** BAD-jsdoc */ b: string) {}
+  return rest.map((/** BAD-jsdoc */ c) => c);
+}
+export const send = (/** Value. */ value: string) => value;
+export default function (/** Default. */ value: string) {}
+export class Client {
+  constructor(/** Address. */ url: string) {}
+  get(/** Key. */ key: string) {}
+  set size(/** Size. */ size: number) {}
+  private a(/** BAD-jsdoc */ a: string) {}
+  #b(/** BAD-jsdoc */ b: string) {}
+}
+export type Handler = (/** Event. */ event: string) => void;
+export interface Factory {
+  new (/** Name. */ name: string): Client;
+  (/** Id. */ id: number): Client;
+  create(/** Kind. */ kind: string): Client;
+}
+export type Box = Array</** BAD-jsdoc */ string>;
+function hidden(/** BAD-jsdoc */ a: string) {}
+`,
+  });
+});
+
+test('permits JSDoc on types of the same file that the public API uses', () => {
+  check({
+    'src/index.ts': `
+import type { Imported } from './imported';
+
+/** Options. */
+interface Options extends Base {
+  /** Timeout in milliseconds. */
+  timeout?: number;
+  retry: Retry;
+}
+/** Base. */
+interface Base {
+  /** Name. */
+  name: string;
+  self: Options;
+}
+/** Retry. */
+type Retry = {
+  /** Limit. */
+  limit: number;
+};
+/** Result. */
+export declare namespace Results {
+  /** Success. */
+  export type Success = string;
+}
+/** Parent. */
+class Parent {
+  /** Closes. */
+  close() {}
+  /** BAD-jsdoc */
+  private state?: Hidden;
+}
+/** Contract. */
+interface Contract {}
+
+export function connect(options: Options): Results.Success {
+  const local: Internal = options;
+  return local.name;
+}
+export class Client extends Parent implements Contract {
+  private hidden?: Hidden;
+}
+export const send = (value: Imported) => value;
+
+/** BAD-jsdoc */
+interface Hidden {}
+/** BAD-jsdoc */
+interface Internal {
+  /** BAD-jsdoc */
+  name: string;
+}
+/** BAD-jsdoc */
+const Retry = 1;
+`,
+    'src/imported.ts': `
+/** BAD-jsdoc */
+export interface Imported {}
+`,
+  });
+});
+
+test('permits JSDoc that a directive or a decorator separates from the item', () => {
+  check({
+    'src/index.ts': `
+/** Pure. */
+// @__NO_SIDE_EFFECTS__
+export function f() {}
+const dec = (value: unknown) => value;
+/** Decorated. */
+@dec()
+export class A {
+  /** Decorated member. */
+  @dec() x = 1;
+}
+/** BAD-jsdoc */
+/** Only the last block belongs to the item. */
+export const a = 1;
+`,
+  });
+});
+
+test('permits a module doc at the top of an entrypoint only', () => {
+  check({
+    'src/index.ts': `
+/** @packageDocumentation The library. */
+import { a } from './a';
+export { a };
+`,
+    'src/a.ts': `
+/** BAD-jsdoc @module */
+import fs from 'node:fs';
+export const a = fs;
+`,
+  });
+});
+
+test('supports export assignment', () => {
+  check({
+    'src/index.ts': `
+/** Assigned. */
+class A {}
+export = A;
+`,
+  });
+});
+
+test('resolves tsconfig paths, declaration-style extensions and directories', () => {
+  check({
+    'tsconfig.json': `{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }`,
+    'src/index.ts': `export * from '@/a';\nexport * from './b.js';\nexport * from './c';`,
+    'src/a.ts': `/** A. */\nexport const a = 1;`,
+    'src/b.tsx': `/** B. */\nexport const b = 1;`,
+    'src/c/index.ts': `/** C. */\nexport const c = 1;`,
+  });
+});
+
+test('mode `exported` permits JSDoc on each export', () => {
+  check(
+    {
+      'a.ts': `
+/** Exported. */
+export const a = 1;
+/** Exported below. */
+const b = 1;
+/** BAD-jsdoc */
+const c = 1;
+// BAD-comment
+export { b };
+/** Default. */
+export default () => c;
+`,
+    },
+    { jsdoc: 'exported' },
+  );
+});
+
+test('mode `all` permits each JSDoc and mode `none` permits no JSDoc', () => {
+  check({ 'a.ts': `/** A. */\nconst a = 1; // BAD-comment` }, { jsdoc: 'all' });
+  check({ 'a.ts': `/** BAD-comment */\nexport const a = 1;` }, { jsdoc: 'none' });
+});
+
+test('permits JSDoc in a JavaScript module and in the declaration file next to it', () => {
+  const module = `/** Doc. */\nexport const a = 1;\n/** BAD-jsdoc */\nconst b = 2;\n`;
+  check(
+    {
+      'src/index.js': `export * from './a.js';\nexport * from './b.mjs';`,
+      'src/a.js': module,
+      'src/a.d.ts': `/** Doc. */\nexport declare const a: number;`,
+      'src/b.mjs': module.replace('const a', 'const c'),
+      'src/b.d.mts': `/** Doc. */\nexport declare const c: number;`,
+    },
+    { entries: ['src/index.js'] },
+  );
+});
+
+test('permits JSDoc on a default export that a type expression wraps', () => {
+  for (const value of ['plugin satisfies object', 'plugin as object', '(plugin as object)!']) {
+    check({
+      'src/index.ts': `
+/** Doc. */
+const plugin = { a: 1 };
+/** BAD-jsdoc */
+const other = 1;
+export default ${value};
+`,
+    });
+  }
+});
+
+test('permits JSDoc in an exported namespace with a dotted name', () => {
+  check({
+    'src/index.ts': `
+/** Doc. */
+export namespace A.B {
+  /** Doc. */
+  export interface X {}
+  /** BAD-jsdoc */
+  interface Y {}
+}
+/** BAD-jsdoc */
+namespace C.D {}
+`,
+  });
+});
+
+test('permits JSDoc on a local namespace that a public type extends', () => {
+  check({
+    'src/index.ts': `
+/** Doc. */
+declare namespace R {
+  /** Doc. */
+  export interface B { a: 1 }
+}
+export interface C extends R.B {}
+/** Doc. */
+declare namespace S {
+  /** Doc. */
+  export class D {}
+}
+export class E extends S.D {}
+/** BAD-jsdoc */
+declare namespace T {}
+`,
+  });
+});
+
+test('permits JSDoc in module and global augmentations of a public file only', () => {
+  const augmentations = `
+export const a = 1;
+declare global {
+  /** Doc. */
+  interface Window {
+    /** Doc. */
+    a: 1;
+  }
+}
+declare module 'x' {
+  /** Doc. */
+  interface Y {}
+}
+`;
+  check({
+    'src/index.ts': augmentations,
+    'src/internal.ts': augmentations.replaceAll('Doc.', 'BAD-jsdoc'),
+  });
+});
+
+test('permits JSDoc on each variable of a public declaration', () => {
+  check({
+    'src/index.ts': `
+export const
+  /** Doc. */
+  b = 1,
+  /** Doc. */
+  c = () => {
+    const
+      /** BAD-jsdoc */
+      d = 2;
+    return d;
+  };
+const
+  /** BAD-jsdoc */
+  e = 1;
+`,
+  });
+});

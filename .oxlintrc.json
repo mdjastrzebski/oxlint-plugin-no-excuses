@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "node"],
+  "jsPlugins": [{ "name": "no-excuses", "specifier": "./src/index.ts" }],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "env": {
+    "builtin": true,
+    "node": true
+  },
+  "rules": {
+    "no-excuses/no-comments": "error"
+  },
+  "ignorePatterns": ["dist"]
+}

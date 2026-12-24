@@ -1,0 +1,139 @@
+# oxlint-plugin-no-excuses
+
+An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API.
+
+Agents (and humans) use comments to excuse unclear code. This plugin reports these comments and tells the author to improve the code instead: rename, extract a function, add a type or add a test. It cannot check that the code is better, or that no important information is lost. Review that part of each change. JSDoc on the public API stays, because it helps the people and agents that use the API.
+
+The idea comes from Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
+
+```ts
+// src/index.ts is the entrypoint
+export { createClient } from './client';
+```
+
+```ts
+/** Creates a client. Throws if the URL is invalid. */ // ✅ public API
+export function createClient() {
+  // retry because the server is slow                     ❌ comment in code
+}
+
+/** Parses the URL. */ //                                  ❌ exported, but internal
+export function parseUrl() {}
+```
+
+## Setup
+
+The package is not on npm yet. It needs Node.js 22.18 or later, and is tested with Oxlint 1.99.
+
+```jsonc
+// .oxlintrc.json
+{
+  "jsPlugins": ["oxlint-plugin-no-excuses"],
+  "rules": {
+    "no-excuses/no-comments": "error",
+  },
+}
+```
+
+- **Library with `exports` that point to source files:** no options are necessary.
+- **Library with `exports` that point to build output, such as `dist`:** set `entries`.
+- **App with no public API:** set `jsdoc` to `exported` or `none`.
+
+## Options
+
+These are the default values, except `entries`:
+
+```jsonc
+{
+  "no-excuses/no-comments": [
+    "error",
+    {
+      "entries": ["src/index.ts"],
+      "jsdoc": "public",
+      "allow": {
+        "licenses": true,
+        "directives": "with-reason",
+        "links": true,
+      },
+    },
+  ],
+}
+```
+
+### `entries`
+
+The public entrypoints, as paths or globs relative to the working directory. In a monorepo, use a glob such as `packages/*/src/index.ts`.
+
+Without this option, the plugin reads `exports` (or `main`) of the nearest `package.json` with a name. If it finds no source files there, or finds only JavaScript for a TypeScript file, it reports a problem and does not guess.
+
+### `jsdoc`
+
+Where JSDoc is permitted:
+
+- `public`: on items that the entrypoints export, directly or through re-exports.
+- `exported`: on each `export`.
+- `all`: everywhere.
+- `none`: nowhere.
+
+For `public` and `exported`, JSDoc is also permitted on these parts of a permitted item:
+
+- Members of classes, interfaces, object types, enums and namespaces. `private` and `#private` members are not included.
+- Parameters and types in function signatures.
+- Types in the same file that a permitted item uses in its signature, its members, `extends` or `implements`. An export is not necessary.
+- `declare global` and `declare module 'x'` blocks in a file with public exports.
+- A `@module` or `@packageDocumentation` block at the top of an entrypoint.
+
+### `allow`
+
+Comments that are permitted although they are not JSDoc:
+
+- `licenses`: license headers before the first statement.
+- `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable` and coverage markers. Put the reason in the same comment: a `//` line after a directive is a separate comment. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. With `false`, a directive is reported also if it contains a link. In JavaScript files, directives include JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`. With `false`, these blocks follow the `jsdoc` option instead.
+- `links`: comments with a link to an issue, a pull request or an RFC, such as `https://github.com/o/r/issues/12`, `o/r#12`, `Fixes #12`, `(#12)` or `RFC 9110`. Consecutive `//` lines are one comment, so one link permits all of them. A link can also be the reason of a directive.
+
+### Tests, generated files and slow adoption
+
+Use the Oxlint configuration: `overrides`, `ignorePatterns` or the severity `warn`.
+
+## Limits
+
+These are the main limits. See [Known gaps](docs/known-gaps.md) for all of them, with causes and possible fixes.
+
+- **Types from other files:** if a public item uses a type from a different file, and no entrypoint exports that type, JSDoc on the type is reported. Inferred types and `typeof` have the same limit, also in the same file. Do not export a type only to keep its JSDoc. If its text is important, put it in the JSDoc of the public item.
+- **Object literals:** JSDoc on the properties of a public object is reported.
+- **Disable comments:** `eslint-disable` without a rule name also hides the reports of this rule.
+- **CommonJS:** the plugin does not read `module.exports`. It does read `export =`.
+- **Editors:** the plugin reads other files from the disk, at most one time every 2 seconds. Save a file to see the effect of a changed export.
+- **No autofix:** the code must be repaired, not only the comment deleted.
+
+## How it works
+
+The plugin parses the entrypoints with `oxc-parser` and follows the re-exports with `oxc-resolver`. It does not use TypeScript at runtime, so it stays fast.
+
+Full Oxlint runs with only this rule, compared with a JS plugin that only reads the comments (median of 7 runs, 4 CPU cores, test files not included):
+
+| Library          | Minimal JS plugin | This plugin |
+| ---------------- | ----------------- | ----------- |
+| zustand          | 0.13 s            | 0.18 s      |
+| vue runtime-core | 0.20 s            | 0.32 s      |
+| hono             | 0.23 s            | 0.38 s      |
+| valibot          | 0.24 s            | 0.42 s      |
+| date-fns         | 0.32 s            | 0.50 s      |
+| zod              | 0.30 s            | 0.47 s      |
+| effect           | 1.03 s            | 2.13 s      |
+
+## Development
+
+```sh
+pnpm install
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format
+```
+
+`pnpm lint` runs this plugin on its own code.
+
+## License
+
+[MIT](LICENSE)
