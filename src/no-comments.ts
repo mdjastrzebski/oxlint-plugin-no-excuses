@@ -41,7 +41,7 @@ function checkProgram(context: Context, program: ESTree.Program): void {
     const verdict = judgeException(group, { allow: options.allow, codeStart, isJavaScript });
     if (verdict === 'permitted') continue;
     if (verdict === 'comment' && isJsDoc(group[0])) rejectedJsDoc.push(group[0]);
-    else rejected.push({ group, messageId: verdict });
+    else rejected.push({ group, messageId: verdict === 'reason' ? 'reason' : 'comment' });
   }
 
   for (const { group, messageId } of rejected) report(context, group, messageId);

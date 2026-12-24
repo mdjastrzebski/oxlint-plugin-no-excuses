@@ -27,7 +27,7 @@ export function groupComments(comments: Comment[], text: string): CommentGroup[]
 export function judgeException(
   group: CommentGroup,
   { allow, codeStart, isJavaScript }: JudgeContext,
-): 'permitted' | 'comment' | 'reason' {
+): 'permitted' | 'comment' | 'refused' | 'reason' {
   const text = group.map((comment) => comment.value).join('\n');
   const isHeader = group[0].range[0] < codeStart;
 
@@ -35,7 +35,9 @@ export function judgeException(
 
   const directive = findDirective(text, isJavaScript);
   if (directive) {
-    if (allow.directives === false) return 'comment';
+    if (allow.directives === false) {
+      return directive.pattern === JAVASCRIPT_TYPES ? 'comment' : 'refused';
+    }
     if (allow.directives === true || !directive.reason || hasLink) return 'permitted';
     return directive.reason.test(text) ? 'permitted' : 'reason';
   }

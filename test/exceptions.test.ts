@@ -65,6 +65,12 @@ import(/* webpackChunkName: "x" */ './x');
 test('has options to permit all directives or none', () => {
   check(`// @ts-ignore\na();`, { directives: true });
   check(`// @ts-ignore BAD-comment\na();`, { directives: false });
+  const files = {
+    'a.ts': '/** @ts-ignore BAD-comment */\nexport const a = 1;',
+    'b.js': '/** @type {number} */\nexport const b = 1;',
+  };
+  const problems = lint(files, { jsdoc: 'all', allow: { directives: false } });
+  assert.deepEqual(summarize(problems), expectedProblems(files));
 });
 
 test('does not permit a disabled directive because of a link or a license word', () => {
