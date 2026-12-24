@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
-import { lint, summarize } from './helpers.ts';
+import { createProject, lint, runOxlint, summarize } from './helpers.ts';
 
 const DOC = `/** Doc. */\nexport const a = 1;`;
 
@@ -158,4 +160,17 @@ test('accepts source folders with the name of a build folder', () => {
     'src/c.ts': DOC,
   });
   assert.deepEqual(summarize(problems), ['src/c.ts:1 jsdoc']);
+});
+
+test('recognizes a public file behind a symbolic link', () => {
+  const root = createProject({ 'real/index.ts': DOC, 'real/other.ts': DOC });
+  const link = path.join(root, 'link');
+  fs.symlinkSync(path.join(root, 'real'), link);
+  const { problems } = runOxlint(root, { entries: ['real/index.ts'] }, path.join(link, 'index.ts'));
+  assert.deepEqual(problems, []);
+  const other = runOxlint(root, { entries: ['real/index.ts'] }, path.join(link, 'other.ts'));
+  assert.deepEqual(
+    other.problems?.map(({ kind }) => kind),
+    ['jsdoc'],
+  );
 });

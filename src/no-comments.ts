@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import type { Comment, Context, ESTree, Rule } from '@oxlint/plugins';
 import { groupComments, isJsDoc, judgeException, type CommentGroup } from './exceptions.ts';
@@ -64,7 +65,7 @@ function checkJsDoc(
   if (options.jsdoc === 'exported') {
     exportedNames = new Set([EVERY_NAMED_EXPORT, DEFAULT_EXPORT]);
   } else {
-    const file = path.resolve(context.filename);
+    const file = realPathOf(context.filename);
     const result = findPublicExports(file, options.entries, context.cwd);
     if ('problem' in result) {
       context.report({
@@ -84,6 +85,11 @@ function checkJsDoc(
   for (const comment of candidates) {
     if (!permitted.has(comment.range[0])) report(context, [comment], 'jsdoc');
   }
+}
+
+function realPathOf(filename: string): string {
+  const file = path.resolve(filename);
+  return fs.existsSync(file) ? fs.realpathSync(file) : file;
 }
 
 function report(context: Context, group: CommentGroup, messageId: string): void {

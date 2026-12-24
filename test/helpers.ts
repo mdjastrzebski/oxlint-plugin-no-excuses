@@ -47,6 +47,7 @@ export function lint(files: Record<string, string>, options?: NoCommentsOptions)
 export function runOxlint(
   root: string,
   options?: object,
+  target = '.',
 ): { problems: Problem[] | null; output: string } {
   const config = path.join(root, '.oxlintrc.json');
   fs.writeFileSync(
@@ -57,7 +58,7 @@ export function runOxlint(
       rules: { 'no-excuses/no-comments': options ? ['error', options] : 'error' },
     }),
   );
-  const result = spawnSync(process.execPath, [OXLINT, '-c', config, '-f', 'json', '.'], {
+  const result = spawnSync(process.execPath, [OXLINT, '-c', config, '-f', 'json', target], {
     cwd: root,
     encoding: 'utf8',
     env: { PATH: process.env.PATH, HOME: root },
