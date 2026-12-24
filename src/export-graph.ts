@@ -142,7 +142,7 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
     const target = resolver.resolveFileSync(file, specifier).path;
     if (!target && isBuiltin(specifier)) return [];
     if (!target) {
-      hasUnresolvedImports ||= specifier.startsWith('.');
+      hasUnresolvedImports ||= /^(?:[.#~/]|@\/)/.test(specifier);
       return null;
     }
     const isSource = /\.[cm]?[jt]sx?$/.test(target);
