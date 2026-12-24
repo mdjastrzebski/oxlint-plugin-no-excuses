@@ -123,10 +123,10 @@ Full Oxlint runs with only this rule, compared with a JS plugin that only reads 
 
 | Library      | Minimal JS plugin | This plugin |
 | ------------ | ----------------- | ----------- |
-| RNTL         | 0.20 s            | 0.28 s      |
-| zod          | 0.40 s            | 0.81 s      |
-| effect       | 0.96 s            | 2.21 s      |
-| agent-device | 1.65 s            | 2.70 s      |
+| RNTL         | 0.18 s            | 0.25 s      |
+| zod          | 0.40 s            | 0.75 s      |
+| effect       | 0.91 s            | 1.94 s      |
+| agent-device | 1.37 s            | 2.67 s      |
 
 RNTL is React Native Testing Library.
 
