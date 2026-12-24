@@ -1,7 +1,7 @@
 {
   "name": "oxlint-plugin-no-excuses",
   "version": "0.1.0",
-  "description": "Oxlint plugin that bans code comments, except JSDoc on your public API",
+  "description": "Comments are excuses. Fix the code. An Oxlint plugin that bans code comments, except JSDoc on your public API.",
   "keywords": [
     "agents",
     "comments",
