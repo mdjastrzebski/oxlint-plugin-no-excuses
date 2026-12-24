@@ -11,6 +11,11 @@ import { buildExportGraph, type ExportGraph, type PublicExports } from './export
 
 type Result = { publicExports: PublicExports } | { problem: string };
 
+interface PackageLookup {
+  packageFile: string | null;
+  checkedAt: number;
+}
+
 interface CachedResult {
   result: Result;
   checkedAt: number;
@@ -21,7 +26,7 @@ interface CachedResult {
 const RECHECK_AFTER_MS = 2000;
 
 const cache = new Map<string, CachedResult>();
-const packageFiles = new Map<string, string | null>();
+const packageFiles = new Map<string, PackageLookup>();
 
 export function findPublicExports(file: string, entries: string[] | null, cwd: string): Result {
   if (entries) {
@@ -50,7 +55,7 @@ function exportsOnlyJavaScript({ publicExports }: { publicExports: PublicExports
 
 function readCached(key: string, findEntries: () => EntryFiles): Result {
   const cached = cache.get(key);
-  if (cached && performance.now() - cached.checkedAt < RECHECK_AFTER_MS) return cached.result;
+  if (cached && isRecent(cached.checkedAt)) return cached.result;
 
   const entryFiles = findEntries();
   if (cached && isCurrent(cached, entryFiles)) {
@@ -63,6 +68,10 @@ function readCached(key: string, findEntries: () => EntryFiles): Result {
   const fingerprint = fingerprintOf(entryFiles, graph);
   cache.set(key, { result, graph, fingerprint, checkedAt: performance.now() });
   return result;
+}
+
+function isRecent(checkedAt: number): boolean {
+  return performance.now() - checkedAt < RECHECK_AFTER_MS;
 }
 
 function isCurrent(cached: CachedResult, entryFiles: EntryFiles): boolean {
@@ -79,15 +88,21 @@ function fingerprintOf(entryFiles: EntryFiles, graph: ExportGraph | null): strin
 
 function findPackageFile(directory: string): string | null {
   const known = packageFiles.get(directory);
-  if (known !== undefined) return known;
+  if (known && isRecent(known.checkedAt)) {
+    const { packageFile } = known;
+    if (!packageFile || fs.existsSync(packageFile)) return packageFile;
+  }
 
+  const packageFile = searchPackageFile(directory);
+  packageFiles.set(directory, { packageFile, checkedAt: performance.now() });
+  return packageFile;
+}
+
+function searchPackageFile(directory: string): string | null {
   const candidate = path.join(directory, 'package.json');
+  if (hasPackageName(candidate)) return candidate;
   const parent = path.dirname(directory);
-  let found: string | null = null;
-  if (hasPackageName(candidate)) found = candidate;
-  else if (parent !== directory) found = findPackageFile(parent);
-  packageFiles.set(directory, found);
-  return found;
+  return parent === directory ? null : searchPackageFile(parent);
 }
 
 function hasPackageName(file: string): boolean {
