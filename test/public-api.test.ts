@@ -256,6 +256,41 @@ export const { x, y: [z] } = { x: 1, y: [2] };
   });
 });
 
+test('permits JSDoc on the parameters of public signatures only', () => {
+  check({
+    'src/index.ts': `
+export function connect(
+  /** The server address. */
+  url: string,
+  /** Port. */ port = 80,
+  /** Options. */ { retry }: { retry?: number } = {},
+  /** Rest. */ ...rest: string[]
+) {
+  const local = (/** BAD-jsdoc */ a: string) => a;
+  function inner(/** BAD-jsdoc */ b: string) {}
+  return rest.map((/** BAD-jsdoc */ c) => c);
+}
+export const send = (/** Value. */ value: string) => value;
+export default function (/** Default. */ value: string) {}
+export class Client {
+  constructor(/** Address. */ url: string) {}
+  get(/** Key. */ key: string) {}
+  set size(/** Size. */ size: number) {}
+  private a(/** BAD-jsdoc */ a: string) {}
+  #b(/** BAD-jsdoc */ b: string) {}
+}
+export type Handler = (/** Event. */ event: string) => void;
+export interface Factory {
+  new (/** Name. */ name: string): Client;
+  (/** Id. */ id: number): Client;
+  create(/** Kind. */ kind: string): Client;
+}
+export type Box = Array</** BAD-jsdoc */ string>;
+function hidden(/** BAD-jsdoc */ a: string) {}
+`,
+  });
+});
+
 test('permits JSDoc on types of the same file that the public API uses', () => {
   check({
     'src/index.ts': `

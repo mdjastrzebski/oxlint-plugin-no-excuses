@@ -78,7 +78,7 @@ Where JSDoc is permitted:
 For `public` and `exported`, JSDoc is also permitted on these parts of a permitted item:
 
 - Members of classes, interfaces, object types, enums and namespaces. `private` and `#private` members are not included.
-- Types in function signatures.
+- Parameters and types in function signatures.
 - Types in the same file that a permitted item uses in its signature, its members, `extends` or `implements`. An export is not necessary.
 - A `@module` or `@packageDocumentation` block at the top of an entrypoint.
 

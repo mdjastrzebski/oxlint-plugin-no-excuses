@@ -86,9 +86,11 @@ export function findPermittedJsDoc(
 
   function permitMembers(node: ESTree.Node): void {
     if (!hasCommentIn(node.range, candidates)) return;
+    const parameters = parametersOf(node);
     for (const child of publicChildren(node, isDeclarationFile)) {
       if (isPrivate(child)) continue;
-      if (MEMBERS.has(child.type) || node.type === 'TSModuleBlock') permitBefore(child);
+      const isMember = MEMBERS.has(child.type) || node.type === 'TSModuleBlock';
+      if (isMember || parameters.includes(child)) permitBefore(child);
       permitMembers(child);
     }
   }
@@ -254,6 +256,12 @@ function publicChildren(node: ESTree.Node, isDeclarationFile: boolean): ESTree.N
     }
   }
   return children;
+}
+
+function parametersOf(node: ESTree.Node): ESTree.Node[] {
+  if (node.type === 'TSTypeParameterDeclaration') return [];
+  if (node.type === 'TSTypeParameterInstantiation') return [];
+  return 'params' in node ? node.params : [];
 }
 
 function isDeclared(node: ESTree.Node | null): boolean {
