@@ -519,3 +519,23 @@ declare module 'x' {
     'src/internal.ts': augmentations.replaceAll('Doc.', 'BAD-jsdoc'),
   });
 });
+
+test('permits JSDoc on each variable of a public declaration', () => {
+  check({
+    'src/index.ts': `
+export const
+  /** Doc. */
+  b = 1,
+  /** Doc. */
+  c = () => {
+    const
+      /** BAD-jsdoc */
+      d = 2;
+    return d;
+  };
+const
+  /** BAD-jsdoc */
+  e = 1;
+`,
+  });
+});

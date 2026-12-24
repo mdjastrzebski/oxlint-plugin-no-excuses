@@ -21,6 +21,7 @@ const MEMBERS = new Set([
   'TSCallSignatureDeclaration',
   'TSConstructSignatureDeclaration',
   'TSEnumMember',
+  'VariableDeclarator',
 ]);
 
 const TYPE_DECLARATIONS = new Set([
