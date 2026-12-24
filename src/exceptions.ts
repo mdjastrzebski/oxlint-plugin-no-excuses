@@ -113,7 +113,7 @@ const DIRECTIVES: Directive[] = [
   },
   {
     pattern: /^[*\s/]*@ts-(?:expect-error|ignore|nocheck)\b/,
-    reason: /@ts-[a-z-]+[\s:(-]+\S*\p{L}{2}/u,
+    reason: /@ts-(?:expect-error|ignore|nocheck)[\s:(-]+\S*\p{L}{2}/u,
   },
   {
     pattern: /^[*\s]*biome-ignore(?:-\w+)?\s/,

@@ -34,6 +34,7 @@ a();
 `,
   );
   assert.deepEqual(summarize(lint({ 'a.ts': `// @ts-ignore\na();` })), ['a.ts:1 reason']);
+  assert.deepEqual(summarize(lint({ 'a.ts': `// @ts-expect-error\na();` })), ['a.ts:1 reason']);
   assert.deepEqual(summarize(lint({ 'a.ts': `/* v8 ignore next 3 */\na();` })), ['a.ts:1 reason']);
   check(`
 // deno-lint-ignore no-explicit-any -- the library has no types
