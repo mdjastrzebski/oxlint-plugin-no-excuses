@@ -80,7 +80,7 @@ const LINKS = [
   /\b(?:issue|pr|pull request|bug|see|refs?|fix(?:es|ed)?|close[sd]?|resolve[sd]?):? #\d+\b/i,
 ];
 
-const JAVASCRIPT_TYPES = /^\*[*\s]*@(?:type|satisfies|typedef|import)\b/;
+const JAVASCRIPT_TYPES = /^\*(?:[^]*\n)?[*\s]*@(?:type|satisfies|typedef|import)\b/;
 
 const DIRECTIVES: Directive[] = [
   { pattern: /^[*\s]*[@#]__(?:PURE|NO_SIDE_EFFECTS|INLINE|NOINLINE|KEY)__/ },

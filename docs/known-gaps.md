@@ -92,6 +92,12 @@ count++;
 - `// @ts-expect-error because` passes. The rule checks that a reason is present, not that it is useful.
 - A comment before the first statement passes if it contains a word such as `copyright`, also if it is not a license.
 
+### Text next to a JavaScript type
+
+In a JavaScript file, a JSDoc block with `@type`, `@satisfies`, `@typedef` or `@import` is permitted, together with its description.
+
+- **Cause:** a tool reads the type, so the rule must not ask the author to delete the block. The rule does not check the description.
+
 ### Text in public JSDoc
 
 The rule does not check the text of permitted JSDoc. An agent can repeat the name or hide a workaround note there. This needs a review by a person or an agent.

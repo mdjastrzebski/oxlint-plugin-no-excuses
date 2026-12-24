@@ -131,6 +131,8 @@ test('permits JSDoc types in JavaScript files only', () => {
   assert.deepEqual(summarize(lint({ 'a.js': code, 'b.ts': code }, { jsdoc: 'none' })), [
     'b.ts:1 comment',
   ]);
+  check(`/**\n * The name.\n * @type {string}\n */\nexport const a = '';`, undefined, 'a.js');
+  check(`/** BAD-comment The \`@type\` tag. */\nexport const a = '';`, undefined, 'a.js');
 });
 
 test('refuses unknown options', () => {
