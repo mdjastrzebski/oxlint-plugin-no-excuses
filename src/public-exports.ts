@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { findConfiguredEntries, findPackageEntries, type EntryFiles } from './entry-files.ts';
+import {
+  ADVICE,
+  findConfiguredEntries,
+  findPackageEntries,
+  isTypeScriptSource,
+  type EntryFiles,
+} from './entry-files.ts';
 import { buildExportGraph, type ExportGraph, type PublicExports } from './export-graph.ts';
 
 type Result = { publicExports: PublicExports } | { problem: string };
@@ -29,7 +35,17 @@ export function findPublicExports(file: string, entries: string[] | null, cwd: s
       problem: `no package.json with a name found for ${file}. Set the option \`entries\`.`,
     };
   }
-  return readCached(packageFile, () => findPackageEntries(packageFile));
+  const result = readCached(packageFile, () => findPackageEntries(packageFile));
+  if (isTypeScriptSource(file) && 'publicExports' in result && exportsOnlyJavaScript(result)) {
+    return {
+      problem: `${packageFile} exports only JavaScript, but this file is TypeScript. ${ADVICE}`,
+    };
+  }
+  return result;
+}
+
+function exportsOnlyJavaScript({ publicExports }: { publicExports: PublicExports }): boolean {
+  return ![...publicExports.keys()].some(isTypeScriptSource);
 }
 
 function readCached(key: string, findEntries: () => EntryFiles): Result {

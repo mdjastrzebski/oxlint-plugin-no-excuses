@@ -66,6 +66,42 @@ test('does not use a JavaScript wrapper of built types as an entrypoint', () => 
   assert.equal(problem?.kind, 'entries');
 });
 
+test('asks for `entries` when a TypeScript file has only JavaScript entrypoints', () => {
+  for (const types of [undefined, 'types/index.d.ts']) {
+    const problems = lint({
+      'package.json': pkg({ main: './lib/index.js', types }),
+      'lib/index.js': `export * from './a.js';`,
+      'lib/a.js': 'export const a = 1;',
+      'lib/a.d.ts': 'export declare const a = 1;',
+      'types/index.d.ts': 'export declare const a = 1;',
+      'src/index.ts': `${DOC}\n/** Doc. */\nexport const b = 1;`,
+    });
+    assert.deepEqual(summarize(problems), ['src/index.ts:1 entries']);
+    assert.match(problems[0]?.message ?? '', /only JavaScript.*Set the option `entries`/);
+  }
+});
+
+test('accepts JavaScript source in `lib`', () => {
+  const problems = lint({
+    'package.json': pkg({ main: './lib/index.js', types: 'types/index.d.ts' }),
+    'lib/index.js': `${DOC}\nexport * from './b.js';`,
+    'lib/b.js': DOC,
+    'lib/internal.js': DOC,
+    'types/index.d.ts': 'export declare const a = 1;',
+  });
+  assert.deepEqual(summarize(problems), ['lib/internal.js:1 jsdoc']);
+});
+
+test('accepts a JavaScript entrypoint that exports TypeScript source', () => {
+  const problems = lint({
+    'package.json': pkg({ exports: './index.js' }),
+    'index.js': `export * from './src/a.ts';`,
+    'src/a.ts': DOC,
+    'src/internal.ts': DOC,
+  });
+  assert.deepEqual(summarize(problems), ['src/internal.ts:1 jsdoc']);
+});
+
 test('asks for `entries` when package.json has no `exports`', () => {
   const [problem] = lint({ 'package.json': pkg({}), 'a.ts': DOC });
   assert.match(problem?.message ?? '', /has no `exports`/);

@@ -64,7 +64,7 @@ These are the default values, except `entries`:
 
 The public entrypoints, as paths or globs relative to the working directory. In a monorepo, use a glob such as `packages/*/src/index.ts`.
 
-Without this option, the plugin reads `exports` (or `main`) of the nearest `package.json` with a name. If it finds no source files there, it reports a problem and does not guess.
+Without this option, the plugin reads `exports` (or `main`) of the nearest `package.json` with a name. If it finds no source files there, or finds only JavaScript for a TypeScript file, it reports a problem and does not guess.
 
 ### `jsdoc`
 

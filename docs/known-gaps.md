@@ -51,6 +51,13 @@ JSDoc on the properties of a public object is reported. This includes the argume
 - **Cause:** `isImplementation` in `src/permitted-jsdoc.ts` treats object expressions as implementation.
 - **Possible fix:** permit the direct properties of an exported object. Do not permit JSDoc in call arguments or function bodies.
 
+### JavaScript that is compiled from JavaScript
+
+If `main` is `lib/index.js`, and Babel makes this file from `src/index.js`, JSDoc in `src` is reported without the advice to set `entries`.
+
+- **Cause:** `isBuildOutput` in `src/entry-files.ts` knows build output only by the folders `dist`, `build` and `out`, or by a declaration file. Many JavaScript libraries have their source in `lib`, so this folder name is not sufficient.
+- **Workaround:** set `entries`.
+
 ### CommonJS
 
 JSDoc on items in `module.exports` is reported. `export =` works.

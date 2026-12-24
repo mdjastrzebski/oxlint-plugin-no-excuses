@@ -7,9 +7,11 @@ type ExportsField = string | null | ExportsField[] | { [key: string]: ExportsFie
 
 const SOURCE = /\.[cm]?[jt]sx?$/;
 const JAVASCRIPT = /\.[cm]?jsx?$/;
+const TYPESCRIPT = /\.[cm]?tsx?$/;
 const DECLARATION = /\.d\.[cm]?ts$/;
 
-const ADVICE = 'Set the option `entries`, or set `jsdoc` to `exported` if there is no public API.';
+export const ADVICE =
+  'Set the option `entries`, or set `jsdoc` to `exported` if there is no public API.';
 
 export function findConfiguredEntries(patterns: string[], cwd: string): EntryFiles {
   const files = new Set<string>();
@@ -95,6 +97,10 @@ function matchFiles(pattern: string, cwd: string): string[] {
     .map((file) => path.resolve(cwd, file))
     .filter((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile())
     .map((file) => fs.realpathSync(file));
+}
+
+export function isTypeScriptSource(file: string): boolean {
+  return TYPESCRIPT.test(file) && !DECLARATION.test(file);
 }
 
 function isBuildOutput(target: string, root: string): boolean {
