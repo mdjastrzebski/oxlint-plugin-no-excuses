@@ -28,6 +28,7 @@ export interface ExportGraph {
 interface ImportedBinding {
   specifier: string;
   names: string[];
+  members: string[];
 }
 
 export function buildExportGraph(entryFiles: string[]): ExportGraph {
@@ -45,6 +46,7 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
   const publicExports = new Map<string, Set<string>>();
   const modules = new Map<string, ParseResult | null>();
   const pending = new Set<string>();
+  const visits = new Set<string>();
   const augmentingFiles = new Set<string>();
   let hasUnresolvedImports = false;
   const unresolvedReExports = new Set<string>();
@@ -65,27 +67,29 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
     unresolvedReExports: [...unresolvedReExports],
   };
 
-  function visit(file: string, name: string): void {
+  function visit(file: string, name: string, members: string[] = []): void {
     const names = publicExports.get(file) ?? new Set();
-    const isIncluded = name !== DEFAULT_EXPORT && names.has(EVERY_NAMED_EXPORT);
-    if (names.has(name) || isIncluded) return;
+    if (name !== DEFAULT_EXPORT && names.has(EVERY_NAMED_EXPORT)) return;
+    const key = [file, name, ...members].join('\0');
+    if (visits.has(key)) return;
+    visits.add(key);
+    if (!names.has(name)) pending.add(file);
     publicExports.set(file, names.add(name));
-    pending.add(file);
 
     for (const entry of exportEntriesOf(file)) {
-      const source = findSource(readModule(file)!.module, entry, name);
+      const source = findSource(readModule(file)!.module, entry, name, members);
       if (source) visitReExport(file, source);
     }
   }
 
-  function visitReExport(file: string, { specifier, names }: ImportedBinding): void {
+  function visitReExport(file: string, { specifier, names, members }: ImportedBinding): void {
     const targets = resolve(file, specifier);
     if (!targets && !isInstalledPackage(file, specifier)) {
       hasUnresolvedImports = true;
       unresolvedReExports.add(specifier);
     }
     for (const target of targets ?? []) {
-      for (const name of names) visit(target, name);
+      for (const name of names) visit(target, name, members);
     }
   }
 
@@ -101,7 +105,7 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
       const source = findTypeSource(parsed.module, type);
       if (!source) continue;
       for (const target of resolve(file, source.specifier) ?? []) {
-        for (const name of source.names) visit(target, name);
+        for (const name of source.names) visit(target, name, source.members);
       }
     }
   }
@@ -172,22 +176,20 @@ function isThirdParty(folder: string): boolean {
 }
 
 function findTypeSource(module: EcmaScriptModule, type: UsedType): ImportedBinding | null {
-  if (type.kind === 'import') {
-    return { specifier: type.specifier, names: namesOf(type.member ? 'Name' : 'All', type.member) };
-  }
-  const source = findImport(module, type.root);
-  const isNamespace = source?.names.includes(EVERY_NAMED_EXPORT);
-  return source && isNamespace && type.member ? { ...source, names: [type.member] } : source;
+  return type.kind === 'import'
+    ? bindImport(type.specifier, { kind: 'All', name: null }, type.members)
+    : findImport(module, type.root, type.members);
 }
 
 function findSource(
   module: EcmaScriptModule,
   entry: StaticExportEntry,
   name: string,
+  members: string[],
 ): ImportedBinding | null {
   const specifier = entry.moduleRequest?.value;
   if (entry.exportName.kind === 'None') {
-    return specifier && name !== DEFAULT_EXPORT ? { specifier, names: [name] } : null;
+    return specifier && name !== DEFAULT_EXPORT ? { specifier, names: [name], members } : null;
   }
 
   const exportName =
@@ -195,25 +197,30 @@ function findSource(
   const isRequested =
     exportName === name || (name === EVERY_NAMED_EXPORT && exportName !== DEFAULT_EXPORT);
   if (!isRequested) return null;
-  if (!specifier) return findImport(module, entry.localName.name);
-  return { specifier, names: namesOf(entry.importName.kind, entry.importName.name) };
+  if (!specifier) return findImport(module, entry.localName.name, members);
+  return bindImport(specifier, entry.importName, members);
 }
 
-function findImport(module: EcmaScriptModule, localName: string | null): ImportedBinding | null {
+function findImport(
+  module: EcmaScriptModule,
+  localName: string | null,
+  members: string[],
+): ImportedBinding | null {
   for (const statement of module.staticImports) {
     const entry = statement.entries.find((candidate) => candidate.localName.value === localName);
-    if (entry) {
-      return {
-        specifier: statement.moduleRequest.value,
-        names: namesOf(entry.importName.kind, entry.importName.name),
-      };
-    }
+    if (entry) return bindImport(statement.moduleRequest.value, entry.importName, members);
   }
   return null;
 }
 
-function namesOf(kind: string, name: string | null): string[] {
-  if (kind === 'Name' && name) return [name];
-  if (kind === 'Default') return [DEFAULT_EXPORT];
-  return [EVERY_NAMED_EXPORT, DEFAULT_EXPORT];
+function bindImport(
+  specifier: string,
+  { kind, name }: { kind: string; name: string | null },
+  members: string[],
+): ImportedBinding {
+  if (kind === 'Name' && name) return { specifier, names: [name], members };
+  if (kind === 'Default') return { specifier, names: [DEFAULT_EXPORT], members };
+  const [member, ...rest] = members;
+  if (member !== undefined) return { specifier, names: [member], members: rest };
+  return { specifier, names: [EVERY_NAMED_EXPORT, DEFAULT_EXPORT], members: [] };
 }

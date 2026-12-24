@@ -4,8 +4,8 @@ export const EVERY_NAMED_EXPORT = '*';
 export const DEFAULT_EXPORT = 'default';
 
 export type UsedType =
-  | { kind: 'name'; root: string; member: string | null }
-  | { kind: 'import'; specifier: string; member: string | null };
+  | { kind: 'name'; root: string; members: string[] }
+  | { kind: 'import'; specifier: string; members: string[] };
 
 export interface PublicStatements {
   statements: ReadonlySet<ESTree.Statement>;
@@ -77,11 +77,10 @@ export function findPublicStatements(
 
 function usedType(node: ESTree.Node): UsedType | null {
   if (node.type === 'TSImportType') {
-    const [member = null] = namesIn(node.qualifier);
-    return { kind: 'import', specifier: node.source.value, member };
+    return { kind: 'import', specifier: node.source.value, members: namesIn(node.qualifier) };
   }
-  const [root, member = null] = namesIn(typeExpressionOf(node));
-  return root === undefined ? null : { kind: 'name', root, member };
+  const [root, ...members] = namesIn(typeExpressionOf(node));
+  return root === undefined ? null : { kind: 'name', root, members };
 }
 
 function typeExpressionOf(node: ESTree.Node): ESTree.Node | null {

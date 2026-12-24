@@ -739,3 +739,32 @@ export * from 'legacy';
     'src/a.ts': `/** BAD-jsdoc */\nexport const a = 1;`,
   });
 });
+
+test('permits only the used member of a namespace re-export', () => {
+  check({
+    'src/index.ts': `
+import type { ns, more } from './barrel';
+export const x = (o: ns.O, p: ns.P, q: more.deep.Q) => 1;
+`,
+    'src/barrel.ts': `
+import * as more from './more';
+export * as ns from './o';
+export { more };
+`,
+    'src/more.ts': `export * as deep from './deep';`,
+    'src/deep.ts': `
+/** Q. */
+export interface Q {}
+/** BAD-jsdoc */
+export interface Unused {}
+`,
+    'src/o.ts': `
+/** O. */
+export interface O {}
+/** P. */
+export interface P {}
+/** BAD-jsdoc */
+export interface Unused {}
+`,
+  });
+});
