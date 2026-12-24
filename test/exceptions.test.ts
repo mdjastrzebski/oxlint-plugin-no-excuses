@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { expectedProblems, lint, runOxlint, createProject, summarize } from './helpers.ts';
+import type { NoCommentsOptions } from '../src/options.ts';
+
+function check(code: string, allow?: NoCommentsOptions['allow'], file = 'a.ts'): void {
+  const files = { [file]: code };
+  const options: NoCommentsOptions = { jsdoc: 'none', ...(allow && { allow }) };
+  assert.deepEqual(summarize(lint(files, options)), expectedProblems(files));
+}
+
+test('permits license headers only before the first statement', () => {
+  const code = `
+// Copyright 2026 Someone
+// All rights reserved.
+export const a = 1;
+// BAD-comment Copyright 2026 Someone
+`;
+  check(code);
+  check(`/* BAD-comment Copyright 2026 */\nexport const a = 1;`, { licenses: false });
+});
+
+test('permits directives with a reason', () => {
+  check(
+    `
+// eslint-disable-next-line no-console -- CLI output
+a();
+// eslint-disable-next-line no-console BAD-reason
+a();
+// @ts-expect-error the types are wrong
+a();
+// biome-ignore lint/x: 理由です
+a();
+`,
+  );
+  assert.deepEqual(summarize(lint({ 'a.ts': `// @ts-ignore\na();` })), ['a.ts:1 reason']);
+  assert.deepEqual(summarize(lint({ 'a.ts': `/* v8 ignore next 3 */\na();` })), ['a.ts:1 reason']);
+});
+
+test('permits tool marks that have no place for a reason', () => {
+  check(`
+/// <reference types="node" />
+// @vitest-environment jsdom
+// prettier-ignore
+export const a = /* @__PURE__ */ Object(1);
+import(/* webpackChunkName: "x" */ './x');
+// oxlint-enable no-console
+`);
+});
+
+test('has options to permit all directives or none', () => {
+  check(`// @ts-ignore\na();`, { directives: true });
+  check(`// @ts-ignore BAD-comment\na();`, { directives: false });
+});
+
+test('permits comments with an issue, pull request or RFC link', () => {
+  const code = `
+// Safari drops the event,
+// see https://github.com/o/r/issues/12
+a();
+/* RFC 9110 permits an empty value */
+a();
+// Fixes #7
+a();
+// #5523 the root can inherit directives
+a();
+// The object emits the guard (#6405).
+a();
+// Upstream bug: o/r#7
+a();
+// https://example.atlassian.net/browse/ABC-12
+a();
+// BAD-comment https://example.com/blog
+a();
+// BAD-comment step #1, CLDR #1807, color #123456
+a();
+`;
+  check(code);
+  check(`// BAD-comment RFC 9110\na();`, { links: false });
+});
+
+test('reports consecutive line comments one time', () => {
+  check(`// BAD-comment one\n// two\n// three\na();\n// BAD-comment four`);
+});
+
+test('ignores the shebang and comment-like strings', () => {
+  check(`#!/usr/bin/env node\nexport const a = '// no comment';`);
+});
+
+test('reports comments in JSX', () => {
+  check(`export const a = <div>{/* BAD-comment */}</div>;`, undefined, 'a.tsx');
+});
+
+test('permits JSDoc types in JavaScript files only', () => {
+  const code = `/** @type {string} */\nexport const a = '';`;
+  assert.deepEqual(summarize(lint({ 'a.js': code, 'b.ts': code }, { jsdoc: 'none' })), [
+    'b.ts:1 comment',
+  ]);
+});
+
+test('refuses unknown options', () => {
+  const { problems, output } = runOxlint(createProject({ 'a.ts': '// a' }), { entry: ['a.ts'] });
+  assert.equal(problems, null);
+  assert.match(output, /entry/);
+});

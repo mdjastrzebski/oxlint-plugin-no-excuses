@@ -1,0 +1,113 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export type EntryFiles = { files: string[] } | { problem: string };
+
+type ExportsField = string | null | ExportsField[] | { [key: string]: ExportsField };
+
+const SOURCE = /\.[cm]?[jt]sx?$/;
+const JAVASCRIPT = /\.[cm]?jsx?$/;
+const DECLARATION = /\.d\.[cm]?ts$/;
+
+const ADVICE = 'Set the option `entries`, or set `jsdoc` to `exported` if there is no public API.';
+
+export function findConfiguredEntries(patterns: string[], cwd: string): EntryFiles {
+  const files = new Set<string>();
+  for (const pattern of patterns) {
+    const matches = matchFiles(pattern, cwd);
+    if (matches.length === 0) {
+      return { problem: `the entry \`${pattern}\` matches no source file in ${cwd}.` };
+    }
+    for (const file of matches) files.add(file);
+  }
+  return { files: [...files] };
+}
+
+export function findPackageEntries(packageFile: string): EntryFiles {
+  const manifest = JSON.parse(fs.readFileSync(packageFile, 'utf8')) as {
+    exports?: ExportsField;
+    main?: string;
+  };
+  const exportsField = manifest.exports ?? manifest.main;
+  if (exportsField === undefined) {
+    return { problem: `${packageFile} has no \`exports\`. ${ADVICE}` };
+  }
+
+  const root = path.dirname(packageFile);
+  const subpaths = Object.entries(toSubpaths(exportsField));
+  const excluded = subpaths.filter(([, value]) => value === null).map(([subpath]) => subpath);
+  const files = new Set<string>();
+  for (const [subpath, value] of subpaths) {
+    const targets = collectTargets(value).filter(isCode);
+    if (targets.length === 0) continue;
+    const hasDeclarations = targets.some((target) => DECLARATION.test(target));
+    const sources = targets
+      .filter((target) => !(hasDeclarations && JAVASCRIPT.test(target)))
+      .flatMap((target) => findSources(target, subpath, excluded, root));
+    if (sources.length === 0) {
+      return {
+        problem: `\`exports["${subpath}"]\` in ${packageFile} does not point to source files. ${ADVICE}`,
+      };
+    }
+    for (const file of sources) files.add(file);
+  }
+  if (files.size === 0) return { problem: `${packageFile} exports no source files. ${ADVICE}` };
+  return { files: [...files] };
+}
+
+function toSubpaths(field: ExportsField): { [subpath: string]: ExportsField } {
+  const isSubpathMap =
+    typeof field === 'object' &&
+    field !== null &&
+    !Array.isArray(field) &&
+    Object.keys(field).some((key) => key.startsWith('.'));
+  return isSubpathMap ? field : { '.': field };
+}
+
+function collectTargets(value: ExportsField): string[] {
+  if (value === null) return [];
+  if (typeof value === 'string') return [value];
+  return Object.values(value).flatMap(collectTargets);
+}
+
+function findSources(target: string, subpath: string, excluded: string[], root: string): string[] {
+  if (isBuildOutput(target, root)) return [];
+  if (!target.includes('*')) return matchFiles(target, root);
+
+  const [prefix = '', suffix = ''] = path.join(root, target).split('*');
+  return matchFiles(target.replace('*', '**/*'), root).filter((file) => {
+    const wildcard = file.slice(prefix.length, file.length - suffix.length);
+    const exported = subpath.replace('*', wildcard.replaceAll(path.sep, '/'));
+    return !excluded.some((pattern) => matchesSubpath(pattern, exported));
+  });
+}
+
+function matchesSubpath(pattern: string, subpath: string): boolean {
+  const [prefix = '', suffix] = pattern.split('*');
+  if (suffix === undefined) return pattern === subpath;
+  return subpath.startsWith(prefix) && subpath.endsWith(suffix);
+}
+
+function matchFiles(pattern: string, cwd: string): string[] {
+  const candidates = /[*?{[]/.test(pattern) ? fs.globSync(pattern, { cwd }) : [pattern];
+  return candidates
+    .filter((file) => isSource(file) && !file.split(path.sep).includes('node_modules'))
+    .map((file) => path.resolve(cwd, file))
+    .filter((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile())
+    .map((file) => fs.realpathSync(file));
+}
+
+function isBuildOutput(target: string, root: string): boolean {
+  if (/(?:^|\/)(?:dist|build|out)\//.test(target)) return true;
+  const declarations = target.replace(/\.([cm]?)jsx?$/, '.d.$1ts');
+  return declarations !== target && fs.existsSync(path.join(root, declarations));
+}
+
+function isCode(target: string): boolean {
+  const isWholePackage = target.startsWith('./*');
+  return !isWholePackage && (SOURCE.test(target) || !path.extname(target));
+}
+
+function isSource(file: string): boolean {
+  return SOURCE.test(file) && !DECLARATION.test(file);
+}
