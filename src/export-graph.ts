@@ -67,7 +67,8 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
 
   function visit(file: string, name: string): void {
     const names = publicExports.get(file) ?? new Set();
-    if (names.has(name)) return;
+    const isIncluded = name !== DEFAULT_EXPORT && names.has(EVERY_NAMED_EXPORT);
+    if (names.has(name) || isIncluded) return;
     publicExports.set(file, names.add(name));
     pending.add(file);
 
