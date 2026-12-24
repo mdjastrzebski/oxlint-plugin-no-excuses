@@ -126,3 +126,7 @@ pnpm format
 ```
 
 `pnpm lint` runs this plugin on its own code.
+
+## License
+
+[MIT](LICENSE)
