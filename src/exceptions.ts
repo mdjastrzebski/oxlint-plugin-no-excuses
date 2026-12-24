@@ -31,13 +31,17 @@ export function judgeException(
   const text = group.map((comment) => comment.value).join('\n');
   const isHeader = group[0].range[0] < codeStart;
 
-  if (allow.licenses && isHeader && LICENSE.test(text)) return 'permitted';
-  if (allow.links && LINKS.some((link) => link.test(text))) return 'permitted';
+  const hasLink = allow.links && LINKS.some((link) => link.test(text));
 
   const directive = findDirective(text, isJavaScript);
-  if (!directive || allow.directives === false) return 'comment';
-  if (allow.directives === true || !directive.reason) return 'permitted';
-  return directive.reason.test(text) ? 'permitted' : 'reason';
+  if (directive) {
+    if (allow.directives === false) return 'comment';
+    if (allow.directives === true || !directive.reason || hasLink) return 'permitted';
+    return directive.reason.test(text) ? 'permitted' : 'reason';
+  }
+
+  const isLicense = allow.licenses && isHeader && LICENSE.test(text);
+  return isLicense || hasLink ? 'permitted' : 'comment';
 }
 
 function continuesLineComment(previous: Comment, comment: Comment, text: string): boolean {

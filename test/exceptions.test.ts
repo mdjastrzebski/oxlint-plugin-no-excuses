@@ -66,6 +66,27 @@ test('has options to permit all directives or none', () => {
   check(`// @ts-ignore BAD-comment\na();`, { directives: false });
 });
 
+test('does not permit a disabled directive because of a link or a license word', () => {
+  check(
+    `
+/* istanbul ignore file -- @preserve BAD-comment */
+// @ts-ignore See #123 BAD-comment
+a();
+// See #123
+a();
+`,
+    { directives: false },
+  );
+});
+
+test('accepts a link as the reason of a directive', () => {
+  const code = `// eslint-disable-next-line no-console (#12)\na();`;
+  check(code);
+  assert.deepEqual(summarize(lint({ 'a.ts': code }, { jsdoc: 'none', allow: { links: false } })), [
+    'a.ts:1 reason',
+  ]);
+});
+
 test('permits comments with an issue, pull request or RFC link', () => {
   const code = `
 // Safari drops the event,
