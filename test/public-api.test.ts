@@ -669,3 +669,21 @@ test('does not warn about an import of a type that is not found', () => {
     'src/a.ts': `/** BAD-jsdoc */\nexport const a = 1;`,
   });
 });
+
+test('follows a side-effect import of a file that also has a used type', () => {
+  check({
+    'src/index.ts': `
+import './extend';
+import type { X } from './extend';
+export const x = (value: X) => value;
+`,
+    'src/extend.ts': `export type { M } from './types';\nexport interface X {}`,
+    'src/types.ts': `
+export interface M {}
+declare global {
+  /** Doc. */
+  interface GlobalM {}
+}
+`,
+  });
+});

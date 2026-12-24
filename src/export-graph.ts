@@ -45,6 +45,7 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
   const publicExports = new Map<string, Set<string>>();
   const modules = new Map<string, ParseResult | null>();
   const pending = new Set<string>();
+  const augmentingFiles = new Set<string>();
   let hasUnresolvedImports = false;
   const unresolvedReExports = new Set<string>();
 
@@ -112,8 +113,9 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
 
   function visitAugmentations(importer: string, specifier: string): void {
     for (const file of resolve(importer, specifier) ?? []) {
-      if (publicExports.has(file)) continue;
-      publicExports.set(file, new Set());
+      if (augmentingFiles.has(file)) continue;
+      augmentingFiles.add(file);
+      if (!publicExports.has(file)) publicExports.set(file, new Set());
       pending.add(file);
       for (const { moduleRequest } of exportEntriesOf(file)) {
         if (moduleRequest) visitAugmentations(file, moduleRequest.value);
