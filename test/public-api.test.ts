@@ -114,6 +114,14 @@ export { a } from './u';
   });
 });
 
+test('follows a path alias with the name of a Node.js module', () => {
+  check({
+    'tsconfig.json': `{ "compilerOptions": { "paths": { "constants": ["./src/constants.ts"] } } }`,
+    'src/index.ts': `export * from 'constants';`,
+    'src/constants.ts': `/** Doc. */\nexport const a = 1;`,
+  });
+});
+
 test('stops at import cycles', () => {
   check({
     'src/index.ts': `export * from './a';`,

@@ -136,8 +136,8 @@ export function buildExportGraph(entryFiles: string[]): ExportGraph {
   }
 
   function resolve(file: string, specifier: string): string[] | null {
-    if (isBuiltin(specifier)) return [];
     const target = resolver.resolveFileSync(file, specifier).path;
+    if (!target && isBuiltin(specifier)) return [];
     if (!target) {
       hasUnresolvedImports ||= specifier.startsWith('.');
       return null;
