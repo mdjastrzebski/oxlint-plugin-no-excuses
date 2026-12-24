@@ -114,6 +114,14 @@ export { a } from './u';
   });
 });
 
+test('follows a path alias with the name of a Node.js module', () => {
+  check({
+    'tsconfig.json': `{ "compilerOptions": { "paths": { "constants": ["./src/constants.ts"] } } }`,
+    'src/index.ts': `export * from 'constants';`,
+    'src/constants.ts': `/** Doc. */\nexport const a = 1;`,
+  });
+});
+
 test('stops at import cycles', () => {
   check({
     'src/index.ts': `export * from './a';`,
@@ -348,7 +356,7 @@ interface Internal {
 const Retry = 1;
 `,
     'src/imported.ts': `
-/** BAD-jsdoc */
+/** Imported. */
 export interface Imported {}
 `,
   });
@@ -536,6 +544,252 @@ export const
 const
   /** BAD-jsdoc */
   e = 1;
+`,
+  });
+});
+
+test('permits JSDoc on types of other files that the public API uses', () => {
+  check({
+    'src/index.ts': `
+import type { Options as ConnectOptions } from './options';
+import type * as Results from './results';
+import Base from './base';
+import type { Hidden } from './hidden';
+
+export function connect(options: ConnectOptions): Results.Success {
+  const local: Hidden = options;
+  return local;
+}
+export class Client extends Base {
+  private hidden?: Hidden;
+}
+export type Lazy = import('./lazy').Lazy;
+`,
+    'src/options.ts': `
+import type { Retry } from './retry';
+/** Options. */
+export interface Options extends Shared {
+  /** Retry. */
+  retry?: Retry;
+}
+/** Shared. */
+interface Shared {}
+/** BAD-jsdoc */
+export interface Unused {}
+`,
+    'src/retry.ts': `export type { Retry } from './retry-type';`,
+    'src/retry-type.ts': `
+import type { Options } from './options';
+/** Retry. */
+export interface Retry {
+  /** Limit. */
+  limit: number;
+  parent: Options;
+}
+`,
+    'src/results.ts': `
+/** Success. */
+export type Success = string;
+/** BAD-jsdoc */
+export type Failure = string;
+`,
+    'src/base.ts': `
+/** Base. */
+export default class {
+  /** Closes. */
+  close() {}
+}
+`,
+    'src/lazy.ts': `
+/** Lazy. */
+export interface Lazy {}
+`,
+    'src/hidden.ts': `
+/** BAD-jsdoc */
+export interface Hidden {}
+`,
+  });
+});
+
+test('follows side-effect imports to augmentations, but not to other exports', () => {
+  check({
+    'src/index.ts': `import './extend';\nimport { helper } from './helper';\nhelper();`,
+    'src/extend.ts': `
+export type * from './types';
+/** BAD-jsdoc */
+export const extend = 1;
+`,
+    'src/types.ts': `
+import type { Style } from './style';
+/** Matchers. */
+export interface Matchers<R> {
+  /** Checks the style. */
+  toHaveStyle(style: Style): R;
+}
+/** BAD-jsdoc */
+export interface Unused {}
+declare global {
+  /** Global matchers. */
+  interface GlobalMatchers<R> extends Matchers<R> {}
+}
+`,
+    'src/style.ts': `
+/** Style. */
+export interface Style {}
+`,
+    'src/helper.ts': `
+/** BAD-jsdoc */
+export const helper = () => {};
+`,
+  });
+});
+
+test('warns that JSDoc reports can be wrong when a re-export is not found', () => {
+  check({
+    'src/index.ts': `export * from 'missing/sub';\nexport * from 'node:path';`,
+    'src/a.ts': `/** BAD-unresolved */\nexport const a = 1;`,
+  });
+});
+
+test('does not warn about a re-export of a package that `entries` includes', () => {
+  const files = {
+    'a/package.json': `{ "name": "@x/a" }`,
+    'a/src/index.ts': `export * from '@x/b';`,
+    'b/package.json': `{ "name": "@x/b" }`,
+    'b/src/index.ts': `/** Doc. */\nexport const b = 1;`,
+    'b/src/internal.ts': `/** BAD-jsdoc */\nexport const internal = 1;`,
+  };
+  const entries = ['*/src/index.ts'];
+  assert.deepEqual(summarize(lint(files, { entries })), expectedProblems(files));
+});
+
+test('does not warn about an import of a type that is not found', () => {
+  check({
+    'src/index.ts': `import type { M } from 'missing';\nexport const m = (value: M) => value;`,
+    'src/a.ts': `/** BAD-jsdoc */\nexport const a = 1;`,
+  });
+});
+
+test('follows a side-effect import of a file that also has a used type', () => {
+  check({
+    'src/index.ts': `
+import './extend';
+import type { X } from './extend';
+export const x = (value: X) => value;
+`,
+    'src/extend.ts': `export type { M } from './types';\nexport interface X {}`,
+    'src/types.ts': `
+export interface M {}
+declare global {
+  /** Doc. */
+  interface GlobalM {}
+}
+`,
+  });
+});
+
+test('warns about a subpath of a package that `entries` includes', () => {
+  const files = {
+    'a/package.json': `{ "name": "@x/a" }`,
+    'a/src/index.ts': `export * from '@x/b/extra';`,
+    'b/package.json': `{ "name": "@x/b" }`,
+    'b/src/index.ts': `export const b = 1;`,
+    'b/src/extra.ts': `/** BAD-unresolved */\nexport const extra = 1;`,
+  };
+  const entries = ['*/src/index.ts'];
+  assert.deepEqual(summarize(lint(files, { entries })), expectedProblems(files));
+});
+
+test('does not treat types in JSX and template literals as public', () => {
+  check(
+    {
+      'src/index.tsx': `
+import type { Row } from './row';
+export const App = () => <List render={(row: Row) => row.id} />;
+export const text = () => \`\${(row: Row) => row.id}\`;
+`,
+      'src/row.ts': `/** BAD-jsdoc */\nexport interface Row {}`,
+    },
+    { entries: ['src/index.tsx'] },
+  );
+});
+
+test('permits JSDoc on each export of a module type', () => {
+  check({
+    'src/index.ts': `export type Module = typeof import('./module');`,
+    'src/module.ts': `
+/** Doc. */
+export const a = 1;
+/** Doc. */
+export default function run() {}
+`,
+  });
+});
+
+test('does not warn about an installed package that has only types or CommonJS', () => {
+  check({
+    'node_modules/@types/estree/index.d.ts': `export interface Node {}`,
+    'node_modules/@types/x__y/index.d.ts': `export interface Y {}`,
+    'node_modules/legacy/package.json': `{ "name": "legacy", "exports": { "require": "./i.js" } }`,
+    'src/index.ts': `
+export type { Node } from 'estree';
+export type { Y } from '@x/y';
+export * from 'legacy';
+`,
+    'src/a.ts': `/** BAD-jsdoc */\nexport const a = 1;`,
+  });
+});
+
+test('permits only the used member of a namespace re-export', () => {
+  check({
+    'src/index.ts': `
+import type { ns, more } from './barrel';
+export const x = (o: ns.O, p: ns.P, q: more.deep.Q) => 1;
+`,
+    'src/barrel.ts': `
+import * as more from './more';
+export * as ns from './o';
+export { more };
+`,
+    'src/more.ts': `export * as deep from './deep';`,
+    'src/deep.ts': `
+/** Q. */
+export interface Q {}
+/** BAD-jsdoc */
+export interface Unused {}
+`,
+    'src/o.ts': `
+/** O. */
+export interface O {}
+/** P. */
+export interface P {}
+/** BAD-jsdoc */
+export interface Unused {}
+`,
+  });
+});
+
+test('follows `export *` of an internal barrel only to the used type', () => {
+  check({
+    'src/index.ts': `
+import type { O, Own } from './barrel';
+export const x = (o: O, own: Own) => 1;
+`,
+    'src/barrel.ts': `
+export * from './nested';
+export * from './z';
+export * from 'missing';
+/** Own. */
+export interface Own {}
+`,
+    'src/nested.ts': `export * from './o';\nexport * from './nested';`,
+    'src/o.ts': `/** O. */\nexport interface O {}`,
+    'src/z.ts': `
+export const z = 1;
+declare global {
+  /** BAD-jsdoc */
+  interface Z {}
+}
 `,
   });
 });

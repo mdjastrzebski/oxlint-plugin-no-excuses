@@ -64,3 +64,22 @@ test('finds a changed, new or deleted package.json in a process that stays open'
   now += 3000;
   assert.ok('problem' in lookUp());
 });
+
+test('finds a new file behind a path alias in a process that stays open', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const root = createProject({
+    'tsconfig.json': `{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }`,
+    'index.ts': `import type { O } from '@/later';\nexport const o = (value: O) => value;`,
+  });
+  const later = path.join(root, 'later.ts');
+  const isPublic = (): boolean => {
+    const result = findPublicExports(later, ['index.ts'], root);
+    return 'publicExports' in result && result.publicExports.has(later);
+  };
+
+  assert.equal(isPublic(), false);
+  writeFiles(root, { 'later.ts': `export interface O {}` });
+  now += 3000;
+  assert.equal(isPublic(), true);
+});

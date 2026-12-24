@@ -8,9 +8,9 @@ import {
   readManifest,
   type EntryFiles,
 } from './entry-files.ts';
-import { buildExportGraph, type ExportGraph, type PublicExports } from './export-graph.ts';
+import { buildExportGraph, type ExportGraph } from './export-graph.ts';
 
-type Result = { publicExports: PublicExports } | { problem: string };
+type Result = ExportGraph | { problem: string };
 
 interface PackageLookup {
   packageFile: string | null;
@@ -50,7 +50,7 @@ export function findPublicExports(file: string, entries: string[] | null, cwd: s
   return result;
 }
 
-function exportsOnlyJavaScript({ publicExports }: { publicExports: PublicExports }): boolean {
+function exportsOnlyJavaScript({ publicExports }: ExportGraph): boolean {
   return ![...publicExports.keys()].some(isTypeScriptSource);
 }
 
@@ -64,11 +64,27 @@ function readCached(key: string, findEntries: () => EntryFiles): Result {
     return cached.result;
   }
 
-  const graph = 'files' in entryFiles ? buildExportGraph(entryFiles.files) : null;
-  const result = graph ? { publicExports: graph.publicExports } : (entryFiles as Result);
+  const graph = 'files' in entryFiles ? buildGraph(entryFiles.files) : null;
+  const result = graph ?? (entryFiles as { problem: string });
   const fingerprint = fingerprintOf(entryFiles, graph);
   cache.set(key, { result, graph, fingerprint, checkedAt: performance.now() });
   return result;
+}
+
+function buildGraph(files: string[]): ExportGraph {
+  const graph = buildExportGraph(files);
+  if (graph.unresolvedReExports.length === 0) return graph;
+
+  const checkedPackages = files.map(packageNameOf);
+  const unresolvedReExports = graph.unresolvedReExports.filter(
+    (specifier) => !checkedPackages.includes(specifier),
+  );
+  return { ...graph, unresolvedReExports };
+}
+
+function packageNameOf(file: string): string | undefined {
+  const packageFile = findPackageFile(path.dirname(file));
+  return packageFile ? readManifest(packageFile)?.name : undefined;
 }
 
 function isRecent(checkedAt: number): boolean {

@@ -170,3 +170,63 @@ a();
     assert.deepEqual(summarize(lint({ 'a.ts': `/* ${directive} */\na();` })), ['a.ts:1 reason']);
   }
 });
+
+test('permits comments in an empty block', () => {
+  check(`
+try {
+  run();
+} catch {
+  // The cache is optional.
+}
+if (a) {
+  /* Nothing to do. */
+} else { // Nothing to do.
+}
+if (b) {
+  /** Nothing to do. */
+}
+if (c) {
+  // First.
+
+  // Second.
+  /* Third. */
+}
+if (d) {
+  run();
+  // BAD-comment
+}
+try {
+  run();
+} catch {
+  // BAD-comment
+  recover();
+}
+function noop() {
+  // BAD-comment
+}
+const callback = () => {
+  // BAD-comment
+};
+const options = {
+  // BAD-comment
+};
+class A {
+  // BAD-comment
+}
+try {
+  run();
+} catch {
+  // eslint-disable-next-line BAD-reason
+}
+`);
+});
+
+test('asks for a reason in fallow directives', () => {
+  check(`
+// fallow-ignore-next-line complexity -- one case for each opcode
+const a = 1;
+// fallow-ignore-next-line complexity BAD-reason
+const b = 1;
+// fallow-ignore-file unused-export BAD-reason
+`);
+});

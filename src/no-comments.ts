@@ -1,11 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Comment, Context, ESTree, Rule } from '@oxlint/plugins';
-import { groupComments, isJsDoc, judgeException, type CommentGroup } from './exceptions.ts';
-import { DEFAULT_EXPORT, EVERY_NAMED_EXPORT } from './export-graph.ts';
+import {
+  groupComments,
+  isInEmptyBlock,
+  isJsDoc,
+  judgeException,
+  type CommentGroup,
+} from './exceptions.ts';
 import { optionsSchema, resolveOptions, type NoCommentsOptions } from './options.ts';
 import { findPublicExports } from './public-exports.ts';
 import { findPermittedJsDoc } from './permitted-jsdoc.ts';
+import { DEFAULT_EXPORT, EVERY_NAMED_EXPORT } from './public-statements.ts';
 
 export const noComments: Rule = {
   meta: {
@@ -16,6 +22,8 @@ export const noComments: Rule = {
         'Comment not allowed. Make the code clear without it: rename, extract a function, add a type or add a test. Do not move this text to JSDoc.',
       jsdoc:
         'JSDoc not allowed here: this item is not part of the public API. Make the name and the types clear. Do not export the item only to keep this text.',
+      unresolved:
+        'JSDoc not allowed here: this item does not seem to be part of the public API. The result can be wrong, because the entrypoints re-export `{{specifier}}` and the plugin cannot find it. Install and build the dependencies, or correct the import, before you remove this JSDoc.',
       reason: 'Directive without a reason. Fix the cause, or add the reason to the directive.',
       entries: 'Cannot check JSDoc: {{problem}}',
     },
@@ -41,6 +49,7 @@ function checkProgram(context: Context, program: ESTree.Program): void {
   for (const group of groupComments(comments, context.sourceCode.text)) {
     const verdict = judgeException(group, { allow: options.allow, codeStart, isJavaScript });
     if (verdict === 'permitted') continue;
+    if (verdict === 'comment' && isInEmptyBlock(context.sourceCode, group)) continue;
     if (verdict === 'comment' && isJsDoc(group[0])) rejectedJsDoc.push(group[0]);
     else rejected.push({ group, messageId: verdict === 'reason' ? 'reason' : 'comment' });
   }
@@ -62,6 +71,7 @@ function checkJsDoc(
   }
 
   let exportedNames: ReadonlySet<string> | undefined;
+  let unresolvedReExport: string | undefined;
   if (options.jsdoc === 'exported') {
     exportedNames = new Set([EVERY_NAMED_EXPORT, DEFAULT_EXPORT]);
   } else {
@@ -76,6 +86,7 @@ function checkJsDoc(
       return;
     }
     exportedNames = result.publicExports.get(file);
+    unresolvedReExport = result.unresolvedReExports[0];
   }
 
   const isDeclarationFile = /\.d\.[cm]?ts$/.test(context.filename);
@@ -83,7 +94,10 @@ function checkJsDoc(
     ? findPermittedJsDoc(context.sourceCode, program, exportedNames, candidates, isDeclarationFile)
     : new Set<number>();
   for (const comment of candidates) {
-    if (!permitted.has(comment.range[0])) report(context, [comment], 'jsdoc');
+    if (permitted.has(comment.range[0])) continue;
+    if (unresolvedReExport) {
+      report(context, [comment], 'unresolved', { specifier: unresolvedReExport });
+    } else report(context, [comment], 'jsdoc');
   }
 }
 
@@ -92,7 +106,12 @@ function realPathOf(filename: string): string {
   return fs.existsSync(file) ? fs.realpathSync(file) : file;
 }
 
-function report(context: Context, group: CommentGroup, messageId: string): void {
+function report(
+  context: Context,
+  group: CommentGroup,
+  messageId: string,
+  data?: Record<string, string>,
+): void {
   const last = group.at(-1) ?? group[0];
-  context.report({ loc: { start: group[0].loc.start, end: last.loc.end }, messageId });
+  context.report({ loc: { start: group[0].loc.start, end: last.loc.end }, messageId, data });
 }

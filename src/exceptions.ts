@@ -1,4 +1,4 @@
-import type { Comment } from '@oxlint/plugins';
+import type { Comment, ESTree, SourceCode } from '@oxlint/plugins';
 import type { ResolvedOptions } from './options.ts';
 
 export type CommentGroup = [Comment, ...Comment[]];
@@ -44,6 +44,18 @@ export function judgeException(
 
   const isLicense = allow.licenses && isHeader && LICENSE.test(text);
   return isLicense || hasLink ? 'permitted' : 'comment';
+}
+
+export function isInEmptyBlock(sourceCode: SourceCode, group: CommentGroup): boolean {
+  const end = (group.at(-1) ?? group[0]).range[1];
+  const hasNoCodeAfter = /^\s*(?:\}|\/[/*])/.test(sourceCode.text.slice(end, end + 200));
+  if (!hasNoCodeAfter) return false;
+  const node = sourceCode.getNodeByRangeIndex(group[0].range[0]);
+  return node?.type === 'BlockStatement' && node.body.length === 0 && !isFunction(node.parent);
+}
+
+function isFunction(node: ESTree.Node): boolean {
+  return node.type.includes('Function');
 }
 
 function continuesLineComment(previous: Comment, comment: Comment, text: string): boolean {
@@ -99,6 +111,10 @@ const DIRECTIVES: Directive[] = [
   { pattern: /^[#@] ?source(?:Mapping)?URL=/ },
   {
     pattern: /^[*\s]*(?:eslint|oxlint)-disable(?:-next-line|-line)?\b/,
+    reason: /\s--+\s*.*\p{L}{2}/u,
+  },
+  {
+    pattern: /^\s*fallow-ignore(?:-next-line|-file)?\b/,
     reason: /\s--+\s*.*\p{L}{2}/u,
   },
   {
