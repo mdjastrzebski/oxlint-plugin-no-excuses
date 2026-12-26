@@ -29,8 +29,6 @@ First ask: if the names, types, structure and tests were as good as possible, wo
 | Suppresses a check, without a reason                      | Repair the cause, or add the reason.                                                                                                                                      |
 | Is JSDoc on an internal item                              | Use the row above that fits its text. Do not export the item only to keep the JSDoc.                                                                                      |
 
-The categories for excuses, stale comments and decision records come from [a prompt by Matt Pocock](https://x.com/mattpocockuk/status/2123798388227403983) ([@mattpocock](https://github.com/mattpocock)). The idea to classify all comments before you change them is also his.
-
 ### Rename
 
 ```ts

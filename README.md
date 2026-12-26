@@ -8,8 +8,6 @@ Agents (and humans) use comments to excuse unclear code. This plugin reports the
 
 The plugin finds comments. It cannot check that the new code is better, or that no important information is lost. Review that part of each change.
 
-The idea comes from Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
-
 ```ts
 // src/index.ts is the entrypoint
 export { createClient } from './client';
@@ -171,6 +169,11 @@ pnpm validate
 ```
 
 `pnpm validate` runs all checks: format, lint, type check and tests. `pnpm lint` runs this plugin on its own code.
+
+## Credits
+
+- **The idea of the plugin** comes from Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
+- **Parts of the [adoption guide](docs/adoption.md)** come from [a prompt](https://x.com/mattpocockuk/status/2123798388227403983) by Matt Pocock ([@mattpocock](https://github.com/mattpocock)): the categories for excuses, stale comments and decision records, and the idea to classify all comments before you change them.
 
 ## License
 
