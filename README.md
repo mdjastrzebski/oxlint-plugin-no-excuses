@@ -48,7 +48,7 @@ The plugin needs Node.js 22.18 or later, and is tested with Oxlint 1.99. Oxlint 
 - **Library with `exports` that point to build output, such as `dist`:** set `entries`.
 - **App with no public API:** set `jsdoc` to `exported` or `none`.
 
-If your project already has many comments, follow the [adoption guide](docs/adoption.md). It shows how to start, what to do with each type of comment, and which instructions to give to agents.
+If your project already has many comments, follow the [adoption guide](docs/adoption.md).
 
 ## Options
 
@@ -172,8 +172,8 @@ pnpm validate
 
 ## Credits
 
-- **The idea of the plugin** comes from Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
-- **Parts of the [adoption guide](docs/adoption.md)** come from [a prompt](https://x.com/mattpocockuk/status/2123798388227403983) by Matt Pocock ([@mattpocock](https://github.com/mattpocock)): the categories for excuses, stale comments and decision records, and the idea to classify all comments before you change them.
+- **Idea of the plugin:** Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
+- **Parts of the [adoption guide](docs/adoption.md):** Matt Pocock ([@mattpocock](https://github.com/mattpocock)). In [a prompt](https://x.com/mattpocockuk/status/2123798388227403983), he classifies comments first, files issues for excuses, and moves decisions to ADRs.
 
 ## License
 
