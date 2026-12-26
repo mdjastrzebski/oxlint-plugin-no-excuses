@@ -46,7 +46,7 @@ export function judgeException(
   const isLicense = allow.licenses && isHeader && LICENSE.test(text);
   if (isLicense || hasLink) return 'permitted';
   if (isJsDoc(group[0])) return 'comment';
-  const verdict = judgeTemplates(text, allow.templates);
+  const verdict = judgeTemplates(group.flatMap(linesWithoutStars), allow.templates);
   if (verdict === 'match') return 'permitted';
   return verdict === 'mismatch' ? 'template' : 'comment';
 }
@@ -57,6 +57,13 @@ export function isInEmptyBlock(sourceCode: SourceCode, group: CommentGroup): boo
   if (!hasNoCodeAfter) return false;
   const node = sourceCode.getNodeByRangeIndex(group[0].range[0]);
   return node?.type === 'BlockStatement' && node.body.length === 0 && !isFunction(node.parent);
+}
+
+function linesWithoutStars({ type, value }: Comment): string[] {
+  const lines = value.split('\n');
+  return type === 'Line'
+    ? lines
+    : lines.map((line, index) => (index === 0 ? line : line.replace(/^\s*\*/, '')));
 }
 
 function isFunction(node: ESTree.Node): boolean {
