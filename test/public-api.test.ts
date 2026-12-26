@@ -909,3 +909,52 @@ export const unused = 1;
 `,
   });
 });
+
+test('does not permit JSDoc on a private variable that shares a public declaration', () => {
+  check({
+    'src/index.ts': `
+import type { Hidden } from './hidden';
+import { listed } from './listed';
+export { listed };
+
+const a = 1,
+  /** BAD-jsdoc */
+  b = 2;
+export type A = typeof a;
+
+/** Doc. */
+const c: Hidden = 1,
+  /** Doc. */
+  d = 2;
+export const e = (value: typeof d) => value;
+
+const
+  /** BAD-jsdoc */
+  f: Internal = 1,
+  g = {
+    /** Doc. */
+    two: 2,
+  },
+  h: typeof i = 3,
+  /** Doc. */
+  i: Used = 4;
+export { g, h };
+
+/** Doc. */
+interface Used {}
+/** BAD-jsdoc */
+interface Internal {}
+`,
+    'src/hidden.ts': `
+/** BAD-jsdoc */
+export interface Hidden {}
+`,
+    'src/listed.ts': `
+export const listed = 1,
+  /** BAD-jsdoc */
+  other: Other = 2;
+/** BAD-jsdoc */
+export interface Other {}
+`,
+  });
+});
