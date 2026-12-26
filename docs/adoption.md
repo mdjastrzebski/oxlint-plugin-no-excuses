@@ -20,12 +20,12 @@ These steps are for people and agents. Copy them to `AGENTS.md` or `CLAUDE.md`:
 
 The lint rule `no-excuses/no-comments` reports most comments. Do not delete a comment only to pass lint. Use the first step that fits:
 
-1. It repeats the code, or is stale: delete it.
-2. It is a `TODO` or excuses a hack: do the work if it is part of your task. Else file an issue, then delete the comment. If you cannot file an issue, list it in the pull request description.
-3. It says what the code is: use a better name, a smaller function or a type.
-4. It says how our code must behave: add a test, then delete the comment.
-5. It is a fact from outside our code, and a test cannot show it: write `// External fact: <text>`, and say what breaks if a person ignores it. For the source of copied code or a value, write `// Ref: <url>`.
-6. It explains our own choice: link the issue or pull request that has the decision. If you cannot find one, ask. Do not invent a link.
+1. **Noise:** it repeats the code, or is stale. Delete it.
+2. **Excuse:** it excuses a hack, or is a `TODO`. Do the work if it is part of your task. Else file an issue, then delete the comment. If you cannot file an issue, list it in the pull request description.
+3. **Description:** it says what the code is. Use a better name, a smaller function or a type.
+4. **Behavior:** it says how our code must behave. Add a test, then delete the comment.
+5. **External fact:** it is a fact from outside our code, and a test cannot show it. Write `// External fact: <text>`, and say what breaks if a person ignores it. For the source of copied code or a value, write `// Ref: <url>`.
+6. **Decision:** it explains our own choice. Link the issue or pull request that has the decision. If you cannot find one, ask. Do not invent a link.
 
 - Do not move the text to a long name, to JSDoc or to a disable comment.
 - Do not export an item only to keep its JSDoc.
@@ -52,7 +52,7 @@ Use a template if a test cannot show the fact:
 const MAX_DELAY_MS = 2_147_483_647;
 ```
 
-If your team keeps decision records (ADRs), move large decisions there. To link a record from the code, add a [template](../README.md#allow) such as `Decision: <text>`, and name it in step 6.
+For most decisions, a link to an issue or pull request is sufficient. If your team keeps decision records (ADRs), use one for a decision that affects more than one part of the code. To link a record from the code, add a [template](../README.md#allow) such as `Decision: <text>`, and name it in step 6.
 
 ## Clean old comments
 
@@ -62,7 +62,7 @@ Give an agent one folder at a time. It first lists the comments, so that you can
 Clean the old comments in src/cart. Follow the "Comments" section of AGENTS.md.
 
 1. Remove the `no-excuses/no-comments` entries of this folder from oxlint-suppressions.json, then run `npx oxlint`.
-2. Do not edit the code yet. Show me a table of the reported comments: the location, the step that fits, and what you will do. Wait for my approval.
+2. Do not edit the code yet. Show me a table of the reported comments: the location, the label of the step that fits, and what you will do. Wait for my approval.
 3. Repair the reports. Do not change behavior.
 4. Run `npx oxlint --prune-suppressions`, lint and the tests.
 ```
