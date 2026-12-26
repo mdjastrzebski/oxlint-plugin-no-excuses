@@ -21,21 +21,19 @@ export interface NoCommentsOptions {
     /** Comments with a link to an issue, a pull request or an RFC. Default: `true`. */
     links?: boolean;
     /**
-     * Templates that a comment can follow. `<text>` stands for a text with at least one word, and
-     * `<url>` for a text with a URL. JSDoc is not included. The list replaces the default, and `[]`
-     * permits no templates. Default: `["External fact: <text>", "Ref: <url>"]`.
+     * Templates that a comment of up to 4 lines can follow. `<text>` stands for a text with at least
+     * one word, and `<url>` for a text with a URL. JSDoc is not included. The list replaces the
+     * default, and `[]` permits no templates.
+     * Default: `["External fact: <text>", "Ref: <url>"]`.
      */
     templates?: string[];
   };
-  /** Maximum number of lines in a comment that follows a template. Default: `4`. */
-  maxTemplateLines?: number;
 }
 
 export interface ResolvedOptions {
   entries: string[] | null;
   jsdoc: NonNullable<NoCommentsOptions['jsdoc']>;
   allow: Required<NonNullable<NoCommentsOptions['allow']>>;
-  maxTemplateLines: number;
 }
 
 export const optionsSchema: RuleOptionsSchema = [
@@ -44,7 +42,6 @@ export const optionsSchema: RuleOptionsSchema = [
     additionalProperties: false,
     properties: {
       entries: { type: 'array', items: { type: 'string' }, minItems: 1 },
-      maxTemplateLines: { type: 'integer', minimum: 1 },
       jsdoc: { enum: ['public', 'exported', 'all', 'none'] },
       allow: {
         type: 'object',
@@ -70,7 +67,6 @@ export function resolveOptions(options: NoCommentsOptions = {}): ResolvedOptions
   return {
     entries: options.entries ?? null,
     jsdoc: options.jsdoc ?? 'public',
-    maxTemplateLines: options.maxTemplateLines ?? 4,
     allow: {
       licenses: true,
       directives: 'with-reason',

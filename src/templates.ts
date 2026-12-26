@@ -6,6 +6,7 @@ interface Template {
   textGroups: number[];
 }
 
+const MAX_LINES = 4;
 const PLACEHOLDER = /(<text>|<url>)/;
 const PLACEHOLDER_PATTERNS: Record<string, string> = {
   '<text>': '([^]*?\\p{L}{2}[^]*?)',
@@ -15,11 +16,7 @@ const URLS = /https?:\/\/\S+/g;
 
 const cache = new Map<string, Template>();
 
-export function judgeTemplates(
-  text: string,
-  templates: string[],
-  maxLines: number,
-): TemplateVerdict {
+export function judgeTemplates(text: string, templates: string[]): TemplateVerdict {
   const lines = text
     .split('\n')
     .map((line) => line.replace(/^[\s*]+/, '').trim())
@@ -27,7 +24,7 @@ export function judgeTemplates(
   const content = lines.join('\n');
   const candidates = templates.map(parseTemplate).filter(({ start }) => content.startsWith(start));
   if (candidates.length === 0) return 'other';
-  if (lines.length > maxLines) return 'mismatch';
+  if (lines.length > MAX_LINES) return 'mismatch';
   return candidates.some((template) => matches(content, template)) ? 'match' : 'mismatch';
 }
 

@@ -265,14 +265,6 @@ test('reports a comment with a template that has more than 4 lines', () => {
   assert.deepEqual(summarize(lint({ 'a.ts': code })), ['a.ts:1 template']);
 });
 
-test('has an option for the maximum number of lines in a template', () => {
-  const code = '// External fact: one\n// two\na();';
-  assert.deepEqual(summarize(lint({ 'a.ts': code }, { maxTemplateLines: 2 })), []);
-  const [problem] = lint({ 'a.ts': code }, { maxTemplateLines: 1 });
-  assert.equal(problem!.kind, 'template');
-  assert.match(problem!.message, /number of lines is 1:/);
-});
-
 test('permits a template only at the start of a comment that is not JSDoc', () => {
   check(`
 // BAD-comment Increment the counter.

@@ -21,7 +21,7 @@ export const noComments: Rule = {
       comment:
         'Comment not allowed. Make the code clear without it: rename, extract a function, add a type or add a test. Do not move this text to JSDoc.{{templateAdvice}}',
       template:
-        'Comment does not follow its template, or is too long. Permitted templates: {{templates}}. The maximum number of lines is {{maxTemplateLines}}: move a longer text to the documentation.',
+        'Comment does not follow its template, or is too long. Permitted templates: {{templates}}. The maximum is 4 lines: move a longer text to the documentation.',
       jsdoc:
         'JSDoc not allowed here: this item is not part of the public API. Make the name and the types clear. Do not export the item only to keep this text.',
       unresolved:
@@ -51,7 +51,6 @@ function checkProgram(context: Context, program: ESTree.Program): void {
   for (const group of groupComments(comments, context.sourceCode.text)) {
     const verdict = judgeException(group, {
       allow: options.allow,
-      maxTemplateLines: options.maxTemplateLines,
       codeStart,
       isJavaScript,
     });
@@ -70,7 +69,6 @@ function checkProgram(context: Context, program: ESTree.Program): void {
     report(context, group, messageId, {
       templates,
       templateAdvice,
-      maxTemplateLines: String(options.maxTemplateLines),
     });
   }
   if (rejectedJsDoc.length > 0) checkJsDoc(context, program, rejectedJsDoc, options);

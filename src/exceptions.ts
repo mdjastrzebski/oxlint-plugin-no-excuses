@@ -6,7 +6,6 @@ export type CommentGroup = [Comment, ...Comment[]];
 
 interface JudgeContext {
   allow: ResolvedOptions['allow'];
-  maxTemplateLines: number;
   codeStart: number;
   isJavaScript: boolean;
 }
@@ -28,7 +27,7 @@ export function groupComments(comments: Comment[], text: string): CommentGroup[]
 
 export function judgeException(
   group: CommentGroup,
-  { allow, maxTemplateLines, codeStart, isJavaScript }: JudgeContext,
+  { allow, codeStart, isJavaScript }: JudgeContext,
 ): 'permitted' | 'comment' | 'refused' | 'reason' | 'template' {
   const text = group.map((comment) => comment.value).join('\n');
   const isHeader = group[0].range[0] < codeStart;
@@ -47,7 +46,7 @@ export function judgeException(
   const isLicense = allow.licenses && isHeader && LICENSE.test(text);
   if (isLicense || hasLink) return 'permitted';
   if (isJsDoc(group[0])) return 'comment';
-  const verdict = judgeTemplates(text, allow.templates, maxTemplateLines);
+  const verdict = judgeTemplates(text, allow.templates);
   if (verdict === 'match') return 'permitted';
   return verdict === 'mismatch' ? 'template' : 'comment';
 }
