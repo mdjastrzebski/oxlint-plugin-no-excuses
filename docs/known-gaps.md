@@ -9,7 +9,7 @@ When you close a gap, add a test, remove the entry here, and update the limits i
 
 ## False reports
 
-### Inferred types, `typeof` and mixins
+### Inferred types and mixins
 
 ```ts
 /** Reported. */
@@ -17,16 +17,12 @@ interface Result {}
 export const load = () => ({}) as Result;
 
 /** Reported. */
-const defaults = { retry: 1 };
-export type Defaults = typeof defaults;
-
-/** Reported. */
 class Base {}
 export class Client extends mix(Base) {}
 ```
 
 - **Cause:** the plugin uses syntax only. It has no type information.
-- **Possible fix:** `typeof` is easy: read `TSTypeQuery` in `typeExpressionOf` in `src/public-statements.ts`, and also permit values. Inferred types need the TypeScript API, which is slower.
+- **Possible fix:** inferred types need the TypeScript API, which is slower.
 
 ### Built packages of a monorepo
 
@@ -36,12 +32,25 @@ If an entrypoint re-exports a workspace package, and the `exports` of that packa
 - **Workaround:** add the source entrypoint of the package to `entries`.
 - **Related:** a type import that the plugin cannot find gives no message, because packages with types only, such as `estree`, often do not resolve.
 
-### Object literals
+### Nested objects and call arguments
 
-JSDoc on the properties of a public object is reported. This includes the argument of a call, such as `export default defineConfig({ ... })`.
+```ts
+export const theme = {
+  /** Permitted. */
+  colors: {
+    /** Reported. */
+    primary: 'blue',
+  },
+};
+export default defineConfig({
+  /** Reported. */
+  name: 'app',
+});
+```
 
-- **Cause:** `isImplementation` in `src/public-statements.ts` treats object expressions as implementation.
-- **Possible fix:** permit the direct properties of an exported object. Do not permit JSDoc in call arguments or function bodies.
+- **Cause:** `exportedObjectOf` in `src/public-statements.ts` permits only the direct properties of an exported object. `isImplementation` treats all other object expressions as implementation.
+- **Call arguments:** without type information, the plugin cannot know if a call returns its argument.
+- **Possible fix for nested objects:** permit object expressions that are the value of a permitted property. First check in real projects that this does not permit too many comments.
 
 ### JavaScript that is compiled from JavaScript
 
@@ -55,19 +64,6 @@ If `main` is `lib/index.js`, and Babel makes this file from `src/index.js`, JSDo
 JSDoc on items in `module.exports` is reported. `export =` works.
 
 ## Missed comments
-
-### A reference permits the full comment
-
-```ts
-// Increment the counter.
-// This increases its value by one.
-// See #123
-count++;
-```
-
-- **Cause:** `judgeException` in `src/exceptions.ts` permits a group of `//` lines or a block comment if it contains one reference. It does not check that the reference exists. The same applies to JSDoc on internal items.
-- **Why it stays:** real references are usually part of a sentence, such as `(see issue #117)` in ky. A strict form would reject these. In ky, React Native Testing Library, hono, zod and valibot, this exception permits 70 comments. We read 13, and none was plain narration. Code from agents can be different.
-- **Possible fix:** require one form, for example `<reason> (<reference>)` on one line, or limit the number of lines.
 
 ### Disable comments that also disable this rule
 
@@ -87,7 +83,7 @@ count++;
 
 ### Templates on excuses
 
-`// External fact: this is simpler` passes. The rule checks the form of the comment, not that the fact is true or external. The same applies to the URL in `Ref: <url>`.
+`// External fact: this is simpler` passes. The rule checks the form of the comment, not that the fact is true or external. The same applies to the reference in `Ref: <ref>`: the rule does not check that it exists. A text that looks like a key, such as `Ref: UTF-8`, also passes.
 
 - **Why it stays:** a rule cannot tell a useful constraint from an excuse. The template makes the claim easy to find and to reject in a review.
 
@@ -114,12 +110,11 @@ interface T {}
 export function identity<T>(value: T) {}
 ```
 
-- **Cause:** `findPublicStatements` compares names and ignores scopes.
+- **Cause:** `findPublicStatements` compares names and ignores scopes. The same applies to `typeof value` if a parameter hides the `value` of the file.
 
 ## Maintenance risks
 
 - **Directive list:** `DIRECTIVES` in `src/exceptions.ts` is a manual list. A new tool can need a new pattern. If a pattern is missing, an agent can remove a comment that a build needs. Add a pattern only if a tool reads the comment, the tool behaves differently without it, and a real project uses it. Add a test for each pattern.
-- **Reference list:** `LINKS` in the same file has the same problem for new issue trackers.
 - **Alpha API:** Oxlint JS plugins are in alpha. Run the tests for each new Oxlint version.
 - **Editors:** the plugin checks for changed files at most one time every 2 seconds (`RECHECK_AFTER_MS` in `src/public-exports.ts`) and reads only saved files. An editor can show old results for a short time.
 

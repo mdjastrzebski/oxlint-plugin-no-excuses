@@ -18,13 +18,12 @@ export interface NoCommentsOptions {
     licenses?: boolean;
     /** Directives for tools, such as `@ts-expect-error`. Default: `with-reason`. */
     directives?: boolean | 'with-reason';
-    /** Comments with a link to an issue, a pull request or an RFC. Default: `true`. */
-    links?: boolean;
     /**
      * Templates that a comment of up to 4 lines can follow. `<text>` stands for a text with at least
-     * one word, and `<url>` for a text with a URL. JSDoc is not included. The list replaces the
-     * default, and `[]` permits no templates.
-     * Default: `["External fact: <text>", "Ref: <url>"]`.
+     * one word, `<url>` for a text with a URL, and `<ref>` for a text that starts with a URL, an
+     * issue such as `#12`, or a key such as `ABC-12` or `RFC 9110`. JSDoc is not included. The list
+     * replaces the default, and `[]` permits no templates.
+     * Default: `["External fact: <text>", "Ref: <ref>"]`.
      */
     templates?: string[];
   };
@@ -49,12 +48,11 @@ export const optionsSchema: RuleOptionsSchema = [
         properties: {
           licenses: { type: 'boolean' },
           directives: { enum: [true, false, 'with-reason'] },
-          links: { type: 'boolean' },
           templates: {
             type: 'array',
             items: {
               type: 'string',
-              pattern: '^[^\\s<][^<]*<(text|url)>([^<]|<(text|url)>)*$',
+              pattern: '^[^\\s<][^<]*<(text|url|ref)>([^<]|<(text|url|ref)>)*$',
             },
           },
         },
@@ -70,8 +68,7 @@ export function resolveOptions(options: NoCommentsOptions = {}): ResolvedOptions
     allow: {
       licenses: true,
       directives: 'with-reason',
-      links: true,
-      templates: ['External fact: <text>', 'Ref: <url>'],
+      templates: ['External fact: <text>', 'Ref: <ref>'],
       ...options.allow,
     },
   };

@@ -4,11 +4,12 @@ export const EVERY_NAMED_EXPORT = '*';
 export const DEFAULT_EXPORT = 'default';
 
 export type UsedType =
-  | { kind: 'name'; root: string; members: string[] }
+  | { kind: 'name'; root: string; members: string[]; isValue: boolean }
   | { kind: 'import'; specifier: string; members: string[] };
 
 export interface PublicStatements {
   statements: ReadonlySet<ESTree.Statement>;
+  privateDeclarators: ReadonlySet<ESTree.Node>;
   outsideTypes: UsedType[];
 }
 
@@ -20,6 +21,15 @@ type AnyNode = ESTree.Node & {
 const TYPE_DECLARATIONS = new Set([
   'TSInterfaceDeclaration',
   'TSTypeAliasDeclaration',
+  'TSEnumDeclaration',
+  'TSModuleDeclaration',
+  'ClassDeclaration',
+]);
+
+const VALUE_DECLARATIONS = new Set([
+  'VariableDeclaration',
+  'FunctionDeclaration',
+  'TSDeclareFunction',
   'TSEnumDeclaration',
   'TSModuleDeclaration',
   'ClassDeclaration',
@@ -44,34 +54,59 @@ export function findPublicStatements(
   program: ESTree.Program,
   exportedNames: ReadonlySet<string>,
   isDeclarationFile: boolean,
-  needsUsedTypes: (internalTypes: ESTree.Statement[]) => boolean = () => true,
+  needsUsedTypes: (internalStatements: ESTree.Statement[]) => boolean = () => true,
 ): PublicStatements {
   const localNames = findExportedLocals(program, exportedNames);
   const statements = new Set(
     program.body.filter((statement) => isPublicStatement(statement, exportedNames, localNames)),
   );
-  const localTypes = new Map<string, ESTree.Statement[]>();
-  for (const statement of program.body) {
-    const name = declaredTypeName(statement);
-    if (name) localTypes.set(name, [...(localTypes.get(name) ?? []), statement]);
-  }
+  const privateDeclarators = new Set<ESTree.Node>(
+    program.body.flatMap((statement) =>
+      findPrivateDeclarators(statement, exportedNames, localNames),
+    ),
+  );
+  const localTypes = groupByName(program, TYPE_DECLARATIONS);
+  const localValues = groupByName(program, VALUE_DECLARATIONS);
 
   const outsideTypes: UsedType[] = [];
-  const internalTypes = [...localTypes.values()].flat().filter((type) => !statements.has(type));
-  if (!needsUsedTypes(internalTypes)) return { statements, outsideTypes };
+  const locals = new Set([...localTypes.values(), ...localValues.values()].flat());
+  const internalStatements = [...locals].filter(
+    (statement) =>
+      !statements.has(statement) ||
+      declaratorsOf(statement).some((declarator) => privateDeclarators.has(declarator)),
+  );
+  if (!needsUsedTypes(internalStatements)) {
+    return { statements, privateDeclarators, outsideTypes };
+  }
 
-  for (const statement of statements) addUsedTypes(statement, isDeclarationFile);
-  return { statements, outsideTypes };
+  const pending = new Set<ESTree.Node>(statements);
+  for (const node of pending) addUsedTypes(node, isDeclarationFile);
+  return { statements, privateDeclarators, outsideTypes };
 
   function addUsedTypes(node: ESTree.Node, isInAmbient: boolean): void {
     const isAmbient = isInAmbient || isAmbientNode(node);
     const used = usedType(node);
-    const local = used?.kind === 'name' ? localTypes.get(used.root) : undefined;
-    if (local) for (const statement of local) statements.add(statement);
+    const local = used?.kind === 'name' ? findLocal(used) : undefined;
+    if (used?.kind === 'name' && local)
+      for (const statement of local) addPublic(statement, used.root);
     else if (used) outsideTypes.push(used);
     for (const child of publicChildren(node, isAmbient)) {
-      if (!isPrivate(child)) addUsedTypes(child, isAmbient);
+      if (!isPrivate(child) && !privateDeclarators.has(child)) addUsedTypes(child, isAmbient);
     }
+  }
+
+  function addPublic(statement: ESTree.Statement, name: string): void {
+    statements.add(statement);
+    pending.add(statement);
+    for (const declarator of declaratorsOf(statement)) {
+      if (boundNames(declarator.id).includes(name) && privateDeclarators.delete(declarator)) {
+        pending.add(declarator);
+      }
+    }
+  }
+
+  function findLocal({ root, isValue }: { root: string; isValue: boolean }) {
+    return (isValue ? localValues : localTypes).get(root);
   }
 }
 
@@ -80,13 +115,16 @@ function usedType(node: ESTree.Node): UsedType | null {
     return { kind: 'import', specifier: node.source.value, members: namesIn(node.qualifier) };
   }
   const [root, ...members] = namesIn(typeExpressionOf(node));
-  return root === undefined ? null : { kind: 'name', root, members };
+  if (root === undefined) return null;
+  return { kind: 'name', root, members, isValue: node.type === 'TSTypeQuery' };
 }
 
 function typeExpressionOf(node: ESTree.Node): ESTree.Node | null {
   switch (node.type) {
     case 'TSTypeReference':
       return node.typeName;
+    case 'TSTypeQuery':
+      return node.exprName;
     case 'TSInterfaceHeritage':
     case 'TSClassImplements':
       return node.expression;
@@ -98,12 +136,19 @@ function typeExpressionOf(node: ESTree.Node): ESTree.Node | null {
   }
 }
 
-function declaredTypeName(statement: ESTree.Statement): string | null {
-  const declaration =
-    statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-  return declaration && TYPE_DECLARATIONS.has(declaration.type)
-    ? (declaredNames(declaration)[0] ?? null)
-    : null;
+function groupByName(
+  program: ESTree.Program,
+  declarationTypes: ReadonlySet<string>,
+): Map<string, ESTree.Statement[]> {
+  const groups = new Map<string, ESTree.Statement[]>();
+  for (const statement of program.body) {
+    const declaration = declarationOf(statement);
+    if (!declaration || !declarationTypes.has(declaration.type)) continue;
+    for (const name of declaredNames(declaration)) {
+      groups.set(name, [...(groups.get(name) ?? []), statement]);
+    }
+  }
+  return groups;
 }
 
 function findExportedLocals(
@@ -146,7 +191,32 @@ function isPublicStatement(
   return declaredNames(statement).some((name) => localNames.has(name));
 }
 
-function defaultExportOf(statement: ESTree.Statement): ESTree.Node | null {
+function findPrivateDeclarators(
+  statement: ESTree.Statement,
+  exportedNames: ReadonlySet<string>,
+  localNames: ReadonlySet<string>,
+): ESTree.VariableDeclarator[] {
+  const isExport = statement.type === 'ExportNamedDeclaration';
+  return declaratorsOf(statement).filter(
+    ({ id }) =>
+      !boundNames(id).some(
+        (name) => localNames.has(name) || (isExport && isExported(name, exportedNames)),
+      ),
+  );
+}
+
+function declarationOf(statement: ESTree.Statement): ESTree.Node | null {
+  const isExport =
+    statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration';
+  return isExport ? statement.declaration : statement;
+}
+
+function declaratorsOf(statement: ESTree.Statement): ESTree.VariableDeclarator[] {
+  const declaration = declarationOf(statement);
+  return declaration?.type === 'VariableDeclaration' ? declaration.declarations : [];
+}
+
+function defaultExportOf(statement: ESTree.Node): ESTree.Node | null {
   if (statement.type === 'ExportDefaultDeclaration') return statement.declaration;
   if (statement.type === 'TSExportAssignment') return statement.expression;
   return null;
@@ -233,11 +303,23 @@ export function publicChildren(node: ESTree.Node, isAmbient: boolean): ESTree.No
     if (Array.isArray(value)) value.forEach(addPublic);
     else addPublic(value);
   }
+  const object = exportedObjectOf(node);
+  if (object) children.push(object);
   return children;
 
   function addPublic(value: unknown): void {
     if (isNode(value) && !isImplementation(value)) children.push(value);
   }
+}
+
+function exportedObjectOf(node: ESTree.Node): ESTree.Node | null {
+  const value = unwrapType(exportedValueOf(node));
+  return value?.type === 'ObjectExpression' ? value : null;
+}
+
+function exportedValueOf(node: ESTree.Node): ESTree.Node | null {
+  if (node.type === 'VariableDeclarator') return node.id.type === 'Identifier' ? node.init : null;
+  return defaultExportOf(node);
 }
 
 export function isAmbientNode(node: ESTree.Node): boolean {

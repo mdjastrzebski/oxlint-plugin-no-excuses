@@ -254,10 +254,6 @@ export const g = (options: {
   /** BAD-jsdoc */
   return options;
 };
-export const h = {
-  /** BAD-jsdoc */
-  a: 1,
-};
 /** Destructured. */
 export const { x, y: [z] } = { x: 1, y: [2] };
 `,
@@ -790,6 +786,203 @@ declare global {
   /** BAD-jsdoc */
   interface Z {}
 }
+`,
+  });
+});
+
+test('permits JSDoc on the direct properties of a public object only', () => {
+  check({
+    'src/index.ts': `
+import { defineConfig } from './internal';
+export const api = {
+  /** Value. */
+  a: 1,
+  /** Shorthand. */
+  defineConfig,
+  /** Method. */
+  get(/** Key. */ key: string, options: Options) {
+    /** BAD-jsdoc */
+    return { /** BAD-jsdoc */ key };
+  },
+  /** Arrow. */
+  create: () => ({ /** BAD-jsdoc */ a: 1 }),
+  /** Accessor. */
+  get size() { return 1; },
+  /** Nested object. */
+  nested: {
+    /** BAD-jsdoc */
+    b: 1,
+  },
+  /** BAD-jsdoc */
+  ...{ /** BAD-jsdoc */ c: 1 },
+  list: [{ /** BAD-jsdoc */ d: 1 }],
+};
+/** Options of a public method. */
+interface Options {}
+export const wrapped = ({ /** Wrapped. */ a: 1 } as const) satisfies object;
+export namespace N {
+  export const inner = { /** In a namespace. */ a: 1 };
+}
+const listed = { /** Exported below. */ a: 1 };
+export { listed };
+export const config = defineConfig({ /** BAD-jsdoc */ a: 1 });
+export const { x } = { /** BAD-jsdoc */ x: 1 };
+export const { /** BAD-jsdoc */ y } = { y: 1 };
+export function f({ /** BAD-jsdoc */ a } = { a: 1 }) {}
+export function g({ a } = { /** BAD-jsdoc */ a: 1 }) {}
+const local = { /** BAD-jsdoc */ a: 1 };
+export default { /** Default. */ a: 1 } satisfies object;
+`,
+    'src/internal.ts': `export const defineConfig = (value: object) => value;
+export const internal = { /** BAD-jsdoc */ a: 1 };`,
+  });
+  check({ 'src/index.ts': `const a = 1;\nexport = { /** Assigned. */ a };` });
+});
+
+test('permits JSDoc on values that the public API uses through `typeof`', () => {
+  check({
+    'src/index.ts': `
+import { limits, type Mode } from './limits';
+import * as space from './space';
+
+/** Defaults. */
+const defaults = {
+  /** Retry. */
+  retry: 1,
+};
+export type Defaults = typeof defaults;
+
+/** Modes. */
+const modes = ['a', 'b'] as const;
+export type AnyMode = (typeof modes)[number];
+
+/** Creates a store. */
+function createStore(options: StoreOptions) {
+  /** BAD-jsdoc */
+  const local: typeof internal = 1;
+  return local;
+}
+/** Store options. */
+interface StoreOptions {}
+export type Store = ReturnType<typeof createStore>;
+
+/** Base. */
+class Base {}
+export const make = (base: typeof Base) => base;
+
+/** BAD-jsdoc */
+interface Shared {}
+/** Value with the name of a type. */
+const Shared = 1;
+export type SharedValue = typeof Shared;
+
+/** Member. */
+const tree = { leaf: 1 };
+export type Leaf = typeof tree.leaf;
+
+export type Outside = [typeof limits, typeof space.used, Mode];
+
+export class Client {
+  private hidden?: typeof internal;
+}
+/** BAD-jsdoc */
+const internal = 1;
+`,
+    'src/limits.ts': `
+/** Limits. */
+export const limits = {
+  /** Maximum. */
+  max: 1,
+};
+/** Mode. */
+export type Mode = typeof mode;
+/** Internal value of a public type. */
+const mode = 'a';
+/** BAD-jsdoc */
+export const unused = 1;
+`,
+    'src/space.ts': `
+/** Used. */
+export const used = 1;
+/** BAD-jsdoc */
+export const unused = 1;
+`,
+  });
+});
+
+test('does not permit JSDoc on a private variable that shares a public declaration', () => {
+  check({
+    'src/index.ts': `
+import type { Hidden } from './hidden';
+import { listed } from './listed';
+export { listed };
+
+const a = 1,
+  /** BAD-jsdoc */
+  b = 2;
+export type A = typeof a;
+
+/** Doc. */
+const c: Hidden = 1,
+  /** Doc. */
+  d = 2;
+export const e = (value: typeof d) => value;
+
+const
+  /** BAD-jsdoc */
+  f: Internal = 1,
+  g = {
+    /** Doc. */
+    two: 2,
+  },
+  h: typeof i = 3,
+  /** Doc. */
+  i: Used = 4;
+export { g, h };
+
+/** Doc. */
+interface Used {}
+/** BAD-jsdoc */
+interface Internal {}
+`,
+    'src/hidden.ts': `
+/** BAD-jsdoc */
+export interface Hidden {}
+`,
+    'src/listed.ts': `
+export const listed = 1,
+  /** BAD-jsdoc */
+  other: Other = 2;
+/** BAD-jsdoc */
+export interface Other {}
+`,
+  });
+});
+
+test('permits JSDoc on an internal default export that a public type of the same file uses', () => {
+  check({
+    'src/index.ts': `
+export type { Store } from './store';
+export type { Parent } from './parent';
+export type { Other } from './other';
+`,
+    'src/store.ts': `
+/** Creates a store. */
+export default function createStore() {}
+export type Store = ReturnType<typeof createStore>;
+`,
+    'src/parent.ts': `
+/** Base. */
+export default class Base {
+  /** Closes. */
+  close() {}
+}
+export type Parent = Base;
+`,
+    'src/other.ts': `
+/** BAD-jsdoc */
+export default function unused() {}
+export type Other = 1;
 `,
   });
 });
