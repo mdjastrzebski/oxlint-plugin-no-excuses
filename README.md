@@ -8,8 +8,6 @@ Agents (and humans) use comments to excuse unclear code. This plugin reports the
 
 The plugin finds comments. It cannot check that the new code is better, or that no important information is lost. Review that part of each change.
 
-The idea comes from Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
-
 ```ts
 // src/index.ts is the entrypoint
 export { createClient } from './client';
@@ -49,6 +47,8 @@ The plugin needs Node.js 22.18 or later, and is tested with Oxlint 1.99. Oxlint 
 - **Library with `exports` that point to source files:** no options are necessary.
 - **Library with `exports` that point to build output, such as `dist`:** set `entries`.
 - **App with no public API:** set `jsdoc` to `exported` or `none`.
+
+If your project already has many comments, follow the [adoption guide](docs/adoption.md).
 
 ## Options
 
@@ -131,7 +131,7 @@ The rule checks only the form of a comment that follows a template. In a review,
 - Is the comment still necessary if the names, types, structure and tests are as good as possible?
 - What breaks if a person ignores it?
 
-### Tests, generated files and slow adoption
+### Tests and generated files
 
 Use the Oxlint configuration: `overrides`, `ignorePatterns` or the severity `warn`.
 
@@ -171,6 +171,11 @@ pnpm validate
 ```
 
 `pnpm validate` runs all checks: format, lint, type check and tests. `pnpm lint` runs this plugin on its own code.
+
+## Credits
+
+- **Idea of the plugin:** Lauren Tan ([@poteto](https://github.com/poteto)). In her talk [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=498s) (AI Engineer, 2026, from 8:18), she explains why her team decided to "ban 99% of comments": they go stale, people do not read them, nothing enforces them, and they let an agent justify the wrong solution.
+- **Parts of the [adoption guide](docs/adoption.md):** Matt Pocock ([@mattpocock](https://github.com/mattpocock)). In [a prompt](https://x.com/mattpocockuk/status/2123798388227403983), he classifies comments first, files issues for excuses, and moves decisions to ADRs.
 
 ## License
 
