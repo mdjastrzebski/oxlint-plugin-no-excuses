@@ -85,11 +85,11 @@ count++;
 
 - **Why it stays:** `no-empty` reports the block without the comment, so an author cannot satisfy both rules.
 
-### Tags on excuses
+### Prefixes on excuses
 
-`// External fact: this is simpler` passes. The rule checks the form of a tagged comment, not that the fact is true or external. The same applies to the URL after `Ref:`.
+`// External fact: this is simpler` passes. The rule checks the form of a comment with a prefix, not that the fact is true or external. The same applies to the URL after `Ref:`.
 
-- **Why it stays:** a rule cannot tell a useful constraint from an excuse. The tag makes the claim easy to find and to reject in a review.
+- **Why it stays:** a rule cannot tell a useful constraint from an excuse. The prefix makes the claim easy to find and to reject in a review.
 
 ### Weak reasons and license words
 
@@ -131,4 +131,4 @@ export function identity<T>(value: T) {}
   - unnecessary abstractions that only satisfy the rule;
   - invented references and misuse of JSDoc;
   - the time that a review needs.
-- **Options:** do not add more options or tags before this trial.
+- **Options:** do not add more options or default prefixes before this trial.

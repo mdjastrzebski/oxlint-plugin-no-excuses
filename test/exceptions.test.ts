@@ -231,7 +231,7 @@ const b = 1;
 `);
 });
 
-test('permits tagged comments with a text or a URL', () => {
+test('permits a prefix with a text or a URL', () => {
   check(`
 // External fact: Babel 7 in Jest cannot parse this syntax.
 a();
@@ -254,18 +254,26 @@ a();
     'Ref: the V8 source',
   ];
   for (const text of incomplete) {
-    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` })), ['a.ts:1 tag']);
+    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` })), ['a.ts:1 prefix']);
   }
 });
 
-test('reports a tagged comment that has more than 4 lines', () => {
+test('reports a comment with a prefix that has more than 4 lines', () => {
   const lines = ['// External fact: one', '// two', '// three', '// four'];
   assert.deepEqual(summarize(lint({ 'a.ts': `${lines.join('\n')}\na();` })), []);
   const code = `${[...lines, '// five'].join('\n')}\na();`;
-  assert.deepEqual(summarize(lint({ 'a.ts': code })), ['a.ts:1 tag']);
+  assert.deepEqual(summarize(lint({ 'a.ts': code })), ['a.ts:1 prefix']);
 });
 
-test('permits a tag only at the start of a comment that is not JSDoc', () => {
+test('has an option for the maximum number of lines after a prefix', () => {
+  const code = '// External fact: one\n// two\na();';
+  assert.deepEqual(summarize(lint({ 'a.ts': code }, { maxPrefixedLines: 2 })), []);
+  const [problem] = lint({ 'a.ts': code }, { maxPrefixedLines: 1 });
+  assert.equal(problem!.kind, 'prefix');
+  assert.match(problem!.message, /number of lines is 1:/);
+});
+
+test('permits a prefix only at the start of a comment that is not JSDoc', () => {
   check(`
 // BAD-comment Increment the counter.
 // External fact: Safari drops the first frame.
@@ -277,17 +285,19 @@ const b = 1;
 `);
 });
 
-test('has an option to refuse tags', () => {
+test('has an option to refuse prefixes', () => {
   const code = '// External fact: Safari drops the first frame.\na();';
-  const [withTags] = lint({ 'a.ts': '// a\na();' });
-  const [withoutTags] = lint({ 'a.ts': code }, { allow: { tags: false } });
-  assert.match(withTags!.message, /External fact:/);
-  assert.equal(withoutTags!.kind, 'comment');
-  assert.doesNotMatch(withoutTags!.message, /External fact:|\{\{/);
+  const [withPrefixes] = lint({ 'a.ts': '// a\na();' });
+  const [withoutPrefixes] = lint({ 'a.ts': code }, { allow: { prefixes: false } });
+  assert.match(withPrefixes!.message, /External fact:/);
+  assert.equal(withoutPrefixes!.kind, 'comment');
+  assert.doesNotMatch(withoutPrefixes!.message, /External fact:|\{\{/);
 });
 
-test('replaces the default tags with the configured tags', () => {
-  const allow: NoCommentsOptions['allow'] = { tags: { 'Hidden dependency': 'text', Spec: 'url' } };
+test('replaces the default prefixes with the configured prefixes', () => {
+  const allow: NoCommentsOptions['allow'] = {
+    prefixes: { 'Hidden dependency': 'text', Spec: 'url' },
+  };
   check(
     `
 // Hidden dependency: the native module reads this name.
@@ -300,18 +310,18 @@ a();
     allow,
   );
   const [problem] = lint({ 'a.ts': '// Spec: none\na();' }, { allow });
-  assert.equal(problem!.kind, 'tag');
+  assert.equal(problem!.kind, 'prefix');
   assert.match(problem!.message, /`Hidden dependency:` with a text, `Spec:` with a URL/);
 });
 
-test('refuses incorrect tags in the options', () => {
-  for (const tags of [true, { 'Ref:': 'url' }, { '': 'text' }, { Ref: 'link' }]) {
-    const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { tags } });
-    assert.equal(problems, null, JSON.stringify(tags));
+test('refuses incorrect prefixes in the options', () => {
+  for (const prefixes of [true, { 'Ref:': 'url' }, { '': 'text' }, { Ref: 'link' }]) {
+    const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { prefixes } });
+    assert.equal(problems, null, JSON.stringify(prefixes));
   }
 });
 
-test('permits an issue link with or without a tag', () => {
+test('permits an issue link with or without a prefix', () => {
   check(`
 // Ref: #12
 a();

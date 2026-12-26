@@ -19,8 +19,9 @@ export const noComments: Rule = {
     docs: { description: 'Ban comments, except JSDoc on the public API' },
     messages: {
       comment:
-        'Comment not allowed. Make the code clear without it: rename, extract a function, add a type or add a test. Do not move this text to JSDoc.{{tagAdvice}}',
-      tag: 'Tagged comment not complete or too long. Permitted: {{tags}}. The maximum is 4 lines: move a longer text to the documentation.',
+        'Comment not allowed. Make the code clear without it: rename, extract a function, add a type or add a test. Do not move this text to JSDoc.{{prefixAdvice}}',
+      prefix:
+        'Comment with a prefix is not complete or too long. Permitted: {{prefixes}}. The maximum number of lines is {{maxPrefixedLines}}: move a longer text to the documentation.',
       jsdoc:
         'JSDoc not allowed here: this item is not part of the public API. Make the name and the types clear. Do not export the item only to keep this text.',
       unresolved:
@@ -45,25 +46,34 @@ function checkProgram(context: Context, program: ESTree.Program): void {
   const codeStart = program.body[0]?.range[0] ?? Infinity;
   const isJavaScript = /\.[cm]?jsx?$/.test(context.filename);
 
-  const rejected: { group: CommentGroup; messageId: 'comment' | 'reason' | 'tag' }[] = [];
+  const rejected: { group: CommentGroup; messageId: 'comment' | 'reason' | 'prefix' }[] = [];
   const rejectedJsDoc: Comment[] = [];
   for (const group of groupComments(comments, context.sourceCode.text)) {
-    const verdict = judgeException(group, { allow: options.allow, codeStart, isJavaScript });
+    const verdict = judgeException(group, {
+      allow: options.allow,
+      maxPrefixedLines: options.maxPrefixedLines,
+      codeStart,
+      isJavaScript,
+    });
     if (verdict === 'permitted') continue;
-    const isOrdinary = verdict === 'comment' || verdict === 'tag';
+    const isOrdinary = verdict === 'comment' || verdict === 'prefix';
     if (isOrdinary && isInEmptyBlock(context.sourceCode, group)) continue;
     if (verdict === 'comment' && isJsDoc(group[0])) rejectedJsDoc.push(group[0]);
     else rejected.push({ group, messageId: verdict === 'refused' ? 'comment' : verdict });
   }
 
-  const tags = Object.entries(options.allow.tags)
+  const prefixes = Object.entries(options.allow.prefixes)
     .map(([name, content]) => `\`${name}:\` with a ${content === 'url' ? 'URL' : 'text'}`)
     .join(', ');
-  const tagAdvice =
-    tags &&
-    ` Only if the code cannot show this fact, start a \`//\` comment with a tag that is true for it: ${tags}.`;
+  const prefixAdvice =
+    prefixes &&
+    ` Only if the code cannot show this fact, start a \`//\` comment with a prefix that is true for it: ${prefixes}.`;
   for (const { group, messageId } of rejected) {
-    report(context, group, messageId, { tags, tagAdvice });
+    report(context, group, messageId, {
+      prefixes,
+      prefixAdvice,
+      maxPrefixedLines: String(options.maxPrefixedLines),
+    });
   }
   if (rejectedJsDoc.length > 0) checkJsDoc(context, program, rejectedJsDoc, options);
 }
@@ -76,7 +86,7 @@ function checkJsDoc(
 ): void {
   if (options.jsdoc === 'all') return;
   if (options.jsdoc === 'none') {
-    for (const comment of candidates) report(context, [comment], 'comment', { tagAdvice: '' });
+    for (const comment of candidates) report(context, [comment], 'comment', { prefixAdvice: '' });
     return;
   }
 

@@ -1,10 +1,11 @@
 import type { Comment, ESTree, SourceCode } from '@oxlint/plugins';
-import type { ResolvedOptions, TagContent } from './options.ts';
+import type { ResolvedOptions, PrefixContent } from './options.ts';
 
 export type CommentGroup = [Comment, ...Comment[]];
 
 interface JudgeContext {
   allow: ResolvedOptions['allow'];
+  maxPrefixedLines: number;
   codeStart: number;
   isJavaScript: boolean;
 }
@@ -26,8 +27,8 @@ export function groupComments(comments: Comment[], text: string): CommentGroup[]
 
 export function judgeException(
   group: CommentGroup,
-  { allow, codeStart, isJavaScript }: JudgeContext,
-): 'permitted' | 'comment' | 'refused' | 'reason' | 'tag' {
+  { allow, maxPrefixedLines, codeStart, isJavaScript }: JudgeContext,
+): 'permitted' | 'comment' | 'refused' | 'reason' | 'prefix' {
   const text = group.map((comment) => comment.value).join('\n');
   const isHeader = group[0].range[0] < codeStart;
 
@@ -44,22 +45,26 @@ export function judgeException(
 
   const isLicense = allow.licenses && isHeader && LICENSE.test(text);
   if (isLicense || hasLink) return 'permitted';
-  return isJsDoc(group[0]) ? 'comment' : judgeTag(text, allow.tags);
+  return isJsDoc(group[0]) ? 'comment' : judgePrefix(text, allow.prefixes, maxPrefixedLines);
 }
 
-function judgeTag(text: string, tags: Record<string, TagContent>): 'permitted' | 'comment' | 'tag' {
+function judgePrefix(
+  text: string,
+  prefixes: Record<string, PrefixContent>,
+  maxPrefixedLines: number,
+): 'permitted' | 'comment' | 'prefix' {
   const lines = text
     .split('\n')
     .map((line) => line.replace(/^[\s*]+/, '').trim())
     .filter((line) => line !== '');
   const content = lines.join('\n');
-  const tag = Object.entries(tags).find(([name]) => content.startsWith(`${name}:`));
-  if (!tag) return 'comment';
-  const [name, required] = tag;
+  const prefix = Object.entries(prefixes).find(([name]) => content.startsWith(`${name}:`));
+  if (!prefix) return 'comment';
+  const [name, required] = prefix;
   const rest = content.slice(name.length + 1);
   const isComplete =
     required === 'url' ? URL.test(rest) : /\p{L}{2}/u.test(rest.replaceAll(EVERY_URL, ''));
-  return isComplete && lines.length <= MAX_TAG_LINES ? 'permitted' : 'tag';
+  return isComplete && lines.length <= maxPrefixedLines ? 'permitted' : 'prefix';
 }
 
 export function isInEmptyBlock(sourceCode: SourceCode, group: CommentGroup): boolean {
@@ -95,7 +100,6 @@ function findDirective(text: string, isJavaScript: boolean): Directive | undefin
   return DIRECTIVES.find(({ pattern }) => pattern.test(text));
 }
 
-const MAX_TAG_LINES = 4;
 const URL = /https?:\/\/[^\s/]+\S*/i;
 const EVERY_URL = new RegExp(URL, 'gi');
 
