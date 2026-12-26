@@ -2,7 +2,7 @@
 
 **No excuses for sloppy code.**
 
-An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API.
+An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API and short, marked facts from outside your code.
 
 Agents (and humans) use comments to excuse unclear code. This plugin reports the comment and asks for a better name, a smaller function, a type or a test instead. JSDoc on your public API stays, because people and agents need it to use the API.
 
@@ -23,6 +23,9 @@ export function createClient() {
 
 /** Parses the URL. */ //                                  ❌ exported, but internal
 export function parseUrl() {}
+
+// External fact: Safari drops the first frame after resume. ✅ fact from outside the code
+const FIRST_FRAME = 2;
 ```
 
 ## Setup
@@ -62,6 +65,7 @@ These are the default values, except `entries`:
         "licenses": true,
         "directives": "with-reason",
         "links": true,
+        "templates": ["External fact: <text>", "Ref: <url>"],
       },
     },
   ],
@@ -98,6 +102,32 @@ Comments that are permitted although they are not JSDoc. Comments in an empty bl
 - `licenses`: license headers before the first statement.
 - `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable`, `fallow-ignore` and coverage markers. Put the reason in the same comment: a `//` line after a directive is a separate comment. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. With `false`, a directive is reported also if it contains a link. In JavaScript files, directives include JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`. With `false`, these blocks follow the `jsdoc` option instead.
 - `links`: comments with a link to an issue, a pull request or an RFC, such as `https://github.com/o/r/issues/12`, `o/r#12`, `Fixes #12`, `(#12)` or `RFC 9110`. Consecutive `//` lines are one comment, so one link permits all of them. A link can also be the reason of a directive.
+- `templates`: the templates that a comment can follow. The maximum is 4 lines, and JSDoc is not included. A comment that `links` permits needs no template and has no line limit. These are the default templates:
+  - `External fact: <text>` is for a limit or a bug of a platform, a tool or a library. Add a link to the source if there is one.
+  - `Ref: <url>` is for the source of copied code, an algorithm or a value. Use a link that does not change, such as a link to a commit.
+
+```ts
+// External fact: Safari drops the first frame after resume.
+
+// Ref: https://github.com/facebook/react-native/blob/<commit>/<file>
+```
+
+A template must start with a literal prefix, such as `Ref:`, and contain one or more of these placeholders. All other characters must match exactly:
+
+- `<text>`: a text with at least one word. A link alone is not sufficient.
+- `<url>`: a text with an `http` or `https` link. Other words are optional.
+
+To change the templates, set your own list. It replaces the default list, so include the templates that you want to keep. An empty list permits no templates.
+
+```jsonc
+"templates": ["External fact: <text>", "Ref: <url>", "WORKAROUND(<text>): <text>"]
+```
+
+The rule checks only the form of a comment that follows a template. In a review, ask these questions:
+
+- Is it a fact from outside the code, and not an excuse for our own choice? A design choice needs an issue or pull request link.
+- Is the comment still necessary if the names, types, structure and tests are as good as possible?
+- What breaks if a person ignores it?
 
 ### Tests, generated files and slow adoption
 

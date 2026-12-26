@@ -20,6 +20,13 @@ export interface NoCommentsOptions {
     directives?: boolean | 'with-reason';
     /** Comments with a link to an issue, a pull request or an RFC. Default: `true`. */
     links?: boolean;
+    /**
+     * Templates that a comment of up to 4 lines can follow. `<text>` stands for a text with at least
+     * one word, and `<url>` for a text with a URL. JSDoc is not included. The list replaces the
+     * default, and `[]` permits no templates.
+     * Default: `["External fact: <text>", "Ref: <url>"]`.
+     */
+    templates?: string[];
   };
 }
 
@@ -43,6 +50,13 @@ export const optionsSchema: RuleOptionsSchema = [
           licenses: { type: 'boolean' },
           directives: { enum: [true, false, 'with-reason'] },
           links: { type: 'boolean' },
+          templates: {
+            type: 'array',
+            items: {
+              type: 'string',
+              pattern: '^[^\\s<][^<]*<(text|url)>([^<]|<(text|url)>)*$',
+            },
+          },
         },
       },
     },
@@ -53,6 +67,12 @@ export function resolveOptions(options: NoCommentsOptions = {}): ResolvedOptions
   return {
     entries: options.entries ?? null,
     jsdoc: options.jsdoc ?? 'public',
-    allow: { licenses: true, directives: 'with-reason', links: true, ...options.allow },
+    allow: {
+      licenses: true,
+      directives: 'with-reason',
+      links: true,
+      templates: ['External fact: <text>', 'Ref: <url>'],
+      ...options.allow,
+    },
   };
 }

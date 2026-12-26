@@ -230,3 +230,122 @@ const b = 1;
 // fallow-ignore-file unused-export BAD-reason
 `);
 });
+
+test('permits comments that follow the default templates', () => {
+  check(`
+// External fact: Babel 7 in Jest cannot parse this syntax.
+a();
+// External fact: Safari drops the first frame after resume.
+// Ref: https://example.com/blog
+a();
+/* Ref: https://github.com/o/r/blob/abc1234/src/press.ts */
+a();
+/*
+ * External fact: one
+ * two
+ * three
+ * four
+ */
+a();
+`);
+  const incomplete = [
+    'External fact:',
+    'External fact: https://example.com/a',
+    'Ref: the V8 source',
+  ];
+  for (const text of incomplete) {
+    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` })), ['a.ts:1 template']);
+  }
+});
+
+test('reports a comment with a template that has more than 4 lines', () => {
+  const lines = ['// External fact: one', '// two', '// three', '// four'];
+  assert.deepEqual(summarize(lint({ 'a.ts': `${lines.join('\n')}\na();` })), []);
+  const code = `${[...lines, '// five'].join('\n')}\na();`;
+  assert.deepEqual(summarize(lint({ 'a.ts': code })), ['a.ts:1 template']);
+});
+
+test('permits a template only at the start of a comment that is not JSDoc', () => {
+  check(`
+// BAD-comment Increment the counter.
+// External fact: Safari drops the first frame.
+a();
+// BAD-comment external fact: Safari drops the first frame.
+a();
+/** External fact: BAD-comment */
+const b = 1;
+`);
+});
+
+test('has an option to refuse templates', () => {
+  const code = '// External fact: Safari drops the first frame.\na();';
+  const [withTemplates] = lint({ 'a.ts': '// a\na();' });
+  const [withoutTemplates] = lint({ 'a.ts': code }, { allow: { templates: [] } });
+  assert.match(withTemplates!.message, /`External fact: <text>`, `Ref: <url>`/);
+  assert.equal(withoutTemplates!.kind, 'comment');
+  assert.doesNotMatch(withoutTemplates!.message, /External fact:|\{\{/);
+});
+
+test('replaces the default templates with the configured templates', () => {
+  check(
+    `
+// WORKAROUND(node): the timer has low precision.
+a();
+// WORKAROUND: BAD-comment the timer has low precision.
+a();
+// Copied from V8 source https://example.com/v8 (sort)
+a();
+// [a.b] the native module reads this name
+a();
+// [axb] BAD-comment
+a();
+// External fact: BAD-comment
+a();
+`,
+    {
+      templates: ['WORKAROUND(<text>): <text>', 'Copied from <url> (<text>)', '[a.b] <text>'],
+    },
+  );
+});
+
+test('needs words for a text and a URL for a url in each position', () => {
+  const allow = { templates: ['WORKAROUND(<text>): <text>', 'Copied from <url> (<text>)'] };
+  for (const text of [
+    'WORKAROUND(node): https://example.com/a',
+    'WORKAROUND(): the timer has low precision',
+    'Copied from V8 (sort)',
+    'Copied from https://example.com/v8',
+  ]) {
+    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` }, { allow })), [
+      'a.ts:1 template',
+    ]);
+  }
+});
+
+test('refuses incorrect templates in the options', () => {
+  for (const templates of [
+    true,
+    'Ref: <url>',
+    ['Ref:'],
+    ['Ref: <link>'],
+    ['<text>'],
+    [' <text>'],
+    [1],
+  ]) {
+    const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { templates } });
+    assert.equal(problems, null, JSON.stringify(templates));
+  }
+});
+
+test('permits an issue link with or without a template', () => {
+  check(`
+// Ref: #12
+a();
+// External fact: one
+// two
+// three
+// four
+// five, see https://github.com/o/r/issues/12
+a();
+`);
+});

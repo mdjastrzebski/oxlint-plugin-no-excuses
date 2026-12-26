@@ -19,7 +19,9 @@ export const noComments: Rule = {
     docs: { description: 'Ban comments, except JSDoc on the public API' },
     messages: {
       comment:
-        'Comment not allowed. Make the code clear without it: rename, extract a function, add a type or add a test. Do not move this text to JSDoc.',
+        'Comment not allowed. Make the code clear without it: rename, extract a function, add a type or add a test. Do not move this text to JSDoc.{{templateAdvice}}',
+      template:
+        'Comment does not follow its template, or is too long. Permitted templates: {{templates}}. The maximum is 4 lines: move a longer text to the documentation.',
       jsdoc:
         'JSDoc not allowed here: this item is not part of the public API. Make the name and the types clear. Do not export the item only to keep this text.',
       unresolved:
@@ -44,17 +46,31 @@ function checkProgram(context: Context, program: ESTree.Program): void {
   const codeStart = program.body[0]?.range[0] ?? Infinity;
   const isJavaScript = /\.[cm]?jsx?$/.test(context.filename);
 
-  const rejected: { group: CommentGroup; messageId: 'comment' | 'reason' }[] = [];
+  const rejected: { group: CommentGroup; messageId: 'comment' | 'reason' | 'template' }[] = [];
   const rejectedJsDoc: Comment[] = [];
   for (const group of groupComments(comments, context.sourceCode.text)) {
-    const verdict = judgeException(group, { allow: options.allow, codeStart, isJavaScript });
+    const verdict = judgeException(group, {
+      allow: options.allow,
+      codeStart,
+      isJavaScript,
+    });
     if (verdict === 'permitted') continue;
-    if (verdict === 'comment' && isInEmptyBlock(context.sourceCode, group)) continue;
+    const isOrdinary = verdict === 'comment' || verdict === 'template';
+    if (isOrdinary && isInEmptyBlock(context.sourceCode, group)) continue;
     if (verdict === 'comment' && isJsDoc(group[0])) rejectedJsDoc.push(group[0]);
-    else rejected.push({ group, messageId: verdict === 'reason' ? 'reason' : 'comment' });
+    else rejected.push({ group, messageId: verdict === 'refused' ? 'comment' : verdict });
   }
 
-  for (const { group, messageId } of rejected) report(context, group, messageId);
+  const templates = options.allow.templates.map((template) => `\`${template}\``).join(', ');
+  const templateAdvice =
+    templates &&
+    ` Only if the code cannot show this information, and a template is true for it, write a \`//\` comment that follows the template: ${templates}.`;
+  for (const { group, messageId } of rejected) {
+    report(context, group, messageId, {
+      templates,
+      templateAdvice,
+    });
+  }
   if (rejectedJsDoc.length > 0) checkJsDoc(context, program, rejectedJsDoc, options);
 }
 
@@ -66,7 +82,7 @@ function checkJsDoc(
 ): void {
   if (options.jsdoc === 'all') return;
   if (options.jsdoc === 'none') {
-    for (const comment of candidates) report(context, [comment], 'comment');
+    for (const comment of candidates) report(context, [comment], 'comment', { templateAdvice: '' });
     return;
   }
 

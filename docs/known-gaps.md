@@ -54,16 +54,6 @@ If `main` is `lib/index.js`, and Babel makes this file from `src/index.js`, JSDo
 
 JSDoc on items in `module.exports` is reported. `export =` works.
 
-### External constraints without a link
-
-```ts
-// Safari drops the first frame after resume.
-```
-
-- **Cause:** this is a decision, not an error. A rule cannot tell a useful constraint from an excuse, so it asks for an issue or RFC link. Links to other documents, such as MDN, are not sufficient.
-- **Effect:** an agent can delete important information to make the rule pass.
-- **Possible fix:** decide after the agent trial below.
-
 ## Missed comments
 
 ### A reference permits the full comment
@@ -94,6 +84,12 @@ count++;
 `catch { /* anything */ }` passes. The rule checks that the block is empty, not that the comment gives a useful reason.
 
 - **Why it stays:** `no-empty` reports the block without the comment, so an author cannot satisfy both rules.
+
+### Templates on excuses
+
+`// External fact: this is simpler` passes. The rule checks the form of the comment, not that the fact is true or external. The same applies to the URL in `Ref: <url>`.
+
+- **Why it stays:** a rule cannot tell a useful constraint from an excuse. The template makes the claim easy to find and to reject in a review.
 
 ### Weak reasons and license words
 
@@ -135,4 +131,4 @@ export function identity<T>(value: T) {}
   - unnecessary abstractions that only satisfy the rule;
   - invented references and misuse of JSDoc;
   - the time that a review needs.
-- **Options:** do not add options before this trial.
+- **Options:** do not add more options or default templates before this trial.
