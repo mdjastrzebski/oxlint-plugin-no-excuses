@@ -7,21 +7,25 @@ interface Template {
 }
 
 interface Part {
-  accepts: (text: string) => boolean;
+  findFirstValidEnd: FindFirstValidEnd;
   literalAfter: RegExp;
 }
+
+type FindFirstValidEnd = (content: string, starts: number[]) => number | undefined;
 
 const MAX_LINES = 4;
 const PLACEHOLDER = /(<text>|<url>|<ref>)/;
 const URL_WITH_HOST = /https?:\/\/[\p{L}\p{N}[]/iu;
-const URLS = /https?:\/\/\S+/gi;
-const URL_FIRST = new RegExp(`^\\s*${URL_WITH_HOST.source}`, 'iu');
-const ISSUE_OR_KEY_FIRST = /^\s*(?:(?:[\w.-]+\/[\w.-]+)?#\d+|[A-Z][A-Z\d_]+[- ]\d+)\b/;
+const URL_OR_WORD = /https?:\/\/\S+|(?<word>\p{L}{2})/giu;
+const REFERENCES = [
+  new RegExp(`\\s*${URL_WITH_HOST.source}`, 'iuy'),
+  /\s*(?:(?:[\w.-]+\/[\w.-]+)?#\d+|[A-Z][A-Z\d_]+[- ]\d+)\b/y,
+];
 
-const PLACEHOLDER_CHECKS: Record<string, Part['accepts']> = {
-  '<text>': hasWords,
-  '<url>': hasUrl,
-  '<ref>': startsWithReference,
+const PLACEHOLDERS: Record<string, FindFirstValidEnd> = {
+  '<text>': findFirstWordEnd,
+  '<url>': findFirstUrlEnd,
+  '<ref>': findFirstReferenceEnd,
 };
 
 const cache = new Map<string, Template>();
@@ -36,42 +40,55 @@ export function judgeTemplates(lines: string[], templates: string[]): TemplateVe
 }
 
 function matches(content: string, { prefix, parts }: Template): boolean {
-  let position = prefix.exec(content)?.[0].length;
-  if (position === undefined) return false;
-  for (const [index, part] of parts.entries()) {
-    position = findPartEnd(content, position, part, index === parts.length - 1);
-    if (position === undefined) return false;
-  }
-  return true;
+  const prefixEnd = prefix.exec(content)?.[0].length;
+  if (prefixEnd === undefined) return false;
+  let starts = [prefixEnd];
+  for (const part of parts) starts = findPartEnds(content, starts, part);
+  return starts.length > 0;
 }
 
-function findPartEnd(
+function findPartEnds(
   content: string,
-  start: number,
-  { accepts, literalAfter }: Part,
-  isLast: boolean,
-): number | undefined {
-  literalAfter.lastIndex = start;
+  starts: number[],
+  { findFirstValidEnd, literalAfter }: Part,
+): number[] {
+  const ends: number[] = [];
+  const firstValidEnd = starts.length > 0 ? findFirstValidEnd(content, starts) : undefined;
+  if (firstValidEnd === undefined) return ends;
+  literalAfter.lastIndex = firstValidEnd;
   for (let match = literalAfter.exec(content); match; match = literalAfter.exec(content)) {
-    const end = match.index + match[0].length;
     const isInsideScheme = content.startsWith('://', match.index);
-    const isAtEnd = !isLast || end === content.length;
-    if (isAtEnd && !isInsideScheme && accepts(content.slice(start, match.index))) return end;
+    if (!isInsideScheme) ends.push(match.index + match[0].length);
     literalAfter.lastIndex = match.index + 1;
+  }
+  return [...new Set(ends)];
+}
+
+function findFirstWordEnd(content: string, starts: number[]): number | undefined {
+  const firstStart = Math.min(...starts);
+  const text = content.slice(firstStart);
+  const word = [...text.matchAll(URL_OR_WORD)].find(({ groups }) => groups?.word);
+  return word && firstStart + word.index + word[0].length;
+}
+
+function findFirstUrlEnd(content: string, starts: number[]): number | undefined {
+  const firstStart = Math.min(...starts);
+  const url = URL_WITH_HOST.exec(content.slice(firstStart));
+  return url ? firstStart + url.index + url[0].length : undefined;
+}
+
+function findFirstReferenceEnd(content: string, starts: number[]): number | undefined {
+  for (const start of starts.toSorted((a, b) => a - b)) {
+    for (const reference of REFERENCES) {
+      reference.lastIndex = start;
+      if (reference.test(content)) return reference.lastIndex;
+    }
   }
   return undefined;
 }
 
-function hasWords(text: string): boolean {
-  return /\p{L}{2}/u.test(text.replaceAll(URLS, ''));
-}
-
 export function hasUrl(text: string): boolean {
   return URL_WITH_HOST.test(text);
-}
-
-function startsWithReference(text: string): boolean {
-  return URL_FIRST.test(text) || ISSUE_OR_KEY_FIRST.test(text);
 }
 
 function parseTemplate(source: string): Template {
@@ -84,7 +101,7 @@ function parseTemplate(source: string): Template {
     const literal = literalPattern(rest[index + 1] ?? '');
     const isLast = index + 2 >= rest.length;
     parts.push({
-      accepts: PLACEHOLDER_CHECKS[rest[index]!]!,
+      findFirstValidEnd: PLACEHOLDERS[rest[index]!]!,
       literalAfter: new RegExp(isLast ? `${literal}$` : literal, 'g'),
     });
   }

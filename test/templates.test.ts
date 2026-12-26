@@ -51,7 +51,9 @@ test('keeps a literal star at the start, but not the stars of a block comment', 
 test('judges a long comment with many placeholders in a short time', () => {
   const words = 'a1 '.repeat(3000);
   const start = performance.now();
-  assert.deepEqual(judge(`// Tag: ${words}`, ['Tag: <text> <text> <text> <text> <url>']), [
+  const templates = ['Tag: <text> <text> <text> <text> <url>', 'Tag: <text> <ref> <ref> <ref>'];
+  assert.deepEqual(judge(`// Tag: ${words}`, templates), ['a.ts:1 template']);
+  assert.deepEqual(judge(`// Tag: ab ${'#1 '.repeat(3000)}`, ['Tag: <text> <ref> <ref> <url>']), [
     'a.ts:1 template',
   ]);
   assert.ok(performance.now() - start < 5000);
@@ -94,4 +96,24 @@ test('permits a reference in the middle of a custom template', () => {
   const templates = ['TODO(<ref>): <text>'];
   assert.deepEqual(judge('// TODO(#12): remove the workaround', templates), []);
   assert.deepEqual(judge('// TODO(later): remove the workaround', templates), ['a.ts:1 template']);
+});
+
+test('finds a reference after a text with several words', () => {
+  const templates = ['Source: <text> <ref>', 'See <text>, <ref> (<text>)'];
+  for (const comment of [
+    '// Source: Safari #12',
+    '// Source: Safari workaround #12',
+    '// Source: Safari workaround https://example.org/a and more',
+    '// Source: the ABC list ABC-12',
+    '// See the docs, the code, #12 (Safari) and #13 (Chrome)',
+  ]) {
+    assert.deepEqual(judge(comment, templates), [], comment);
+  }
+  for (const comment of [
+    '// Source: #12',
+    '// Source: Safari workaround',
+    '// See #12, #13 (a b)',
+  ]) {
+    assert.deepEqual(judge(comment, templates), ['a.ts:1 template'], comment);
+  }
 });
