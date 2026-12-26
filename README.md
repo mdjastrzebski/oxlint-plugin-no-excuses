@@ -23,6 +23,9 @@ export function createClient() {
 
 /** Parses the URL. */ //                                  ❌ exported, but internal
 export function parseUrl() {}
+
+// External fact: Safari drops the first frame after resume. ✅ fact from outside the code
+const FIRST_FRAME = 2;
 ```
 
 ## Setup
