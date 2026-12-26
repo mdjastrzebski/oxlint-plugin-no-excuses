@@ -18,7 +18,8 @@
     "url": "git+https://github.com/mdjastrzebski/oxlint-plugin-no-excuses.git"
   },
   "files": [
-    "dist"
+    "dist",
+    "docs/adoption.md"
   ],
   "type": "module",
   "exports": {
