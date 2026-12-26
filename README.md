@@ -110,7 +110,7 @@ Comments that are permitted although they are not JSDoc. Comments in an empty bl
 // Ref: https://github.com/facebook/react-native/blob/<commit>/<file>
 ```
 
-A template must contain one or more of these placeholders. All other characters must match exactly:
+A template must start with a literal prefix, such as `Ref:`, and contain one or more of these placeholders. All other characters must match exactly:
 
 - `<text>`: a text with at least one word. A link alone is not sufficient.
 - `<url>`: a text with an `http` or `https` link. Other words are optional.

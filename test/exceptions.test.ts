@@ -331,7 +331,15 @@ test('needs words for a text and a URL for a url in each position', () => {
 });
 
 test('refuses incorrect templates in the options', () => {
-  for (const templates of [true, 'Ref: <url>', ['Ref:'], ['Ref: <link>'], [1]]) {
+  for (const templates of [
+    true,
+    'Ref: <url>',
+    ['Ref:'],
+    ['Ref: <link>'],
+    ['<text>'],
+    [' <text>'],
+    [1],
+  ]) {
     const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { templates } });
     assert.equal(problems, null, JSON.stringify(templates));
   }

@@ -57,7 +57,7 @@ export const optionsSchema: RuleOptionsSchema = [
             type: 'array',
             items: {
               type: 'string',
-              pattern: '^([^<]|<(text|url)>)*<(text|url)>([^<]|<(text|url)>)*$',
+              pattern: '^[^\\s<][^<]*<(text|url)>([^<]|<(text|url)>)*$',
             },
           },
         },
