@@ -73,51 +73,43 @@ test('has options to permit all directives or none', () => {
   assert.deepEqual(summarize(problems), expectedProblems(files));
 });
 
-test('does not permit a disabled directive because of a link or a license word', () => {
+test('does not permit a disabled directive because of a reference or a license word', () => {
   check(
     `
 /* istanbul ignore file -- @preserve BAD-comment */
 // @ts-ignore See #123 BAD-comment
-a();
-// See #123
 a();
 `,
     { directives: false },
   );
 });
 
-test('accepts a link as the reason of a directive', () => {
-  const code = `// eslint-disable-next-line no-console (#12)\na();`;
-  check(code);
-  assert.deepEqual(summarize(lint({ 'a.ts': code }, { jsdoc: 'none', allow: { links: false } })), [
-    'a.ts:1 reason',
-  ]);
+test('accepts a reference as the reason of a directive', () => {
+  check(`
+// eslint-disable-next-line no-console (#12)
+a();
+// eslint-disable-next-line no-console https://example.org/a
+a();
+// @ts-ignore o/r#7
+a();
+// eslint-disable-next-line no-console BAD-reason
+a();
+`);
 });
 
-test('permits comments with an issue, pull request or RFC link', () => {
-  const code = `
-// Safari drops the event,
-// see https://github.com/o/r/issues/12
+test('reports a comment with a reference that does not follow a template', () => {
+  check(`
+// BAD-comment Safari drops the event, see https://github.com/o/r/issues/12
 a();
-/* RFC 9110 permits an empty value */
+// BAD-comment Fixes #7
 a();
-// Fixes #7
+// BAD-comment (#6405)
 a();
-// #5523 the root can inherit directives
+// BAD-comment RFC 9110
 a();
-// The object emits the guard (#6405).
-a();
-// Upstream bug: o/r#7
-a();
-// https://example.atlassian.net/browse/ABC-12
-a();
-// BAD-comment https://example.com/blog
-a();
-// BAD-comment step #1, CLDR #1807, color #123456
-a();
-`;
-  check(code);
-  check(`// BAD-comment RFC 9110\na();`, { links: false });
+/** BAD-comment See #12 */
+const b = 1;
+`);
 });
 
 test('reports consecutive line comments one time', () => {
@@ -281,7 +273,7 @@ test('has an option to refuse templates', () => {
   const code = '// External fact: Safari drops the first frame.\na();';
   const [withTemplates] = lint({ 'a.ts': '// a\na();' });
   const [withoutTemplates] = lint({ 'a.ts': code }, { allow: { templates: [] } });
-  assert.match(withTemplates!.message, /`External fact: <text>`, `Ref: <url>`/);
+  assert.match(withTemplates!.message, /`External fact: <text>`, `Ref: <ref>`/);
   assert.equal(withoutTemplates!.kind, 'comment');
   assert.doesNotMatch(withoutTemplates!.message, /External fact:|\{\{/);
 });
@@ -335,17 +327,4 @@ test('refuses incorrect templates in the options', () => {
     const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { templates } });
     assert.equal(problems, null, JSON.stringify(templates));
   }
-});
-
-test('permits an issue link with or without a template', () => {
-  check(`
-// Ref: #12
-a();
-// External fact: one
-// two
-// three
-// four
-// five, see https://github.com/o/r/issues/12
-a();
-`);
 });

@@ -56,19 +56,6 @@ JSDoc on items in `module.exports` is reported. `export =` works.
 
 ## Missed comments
 
-### A reference permits the full comment
-
-```ts
-// Increment the counter.
-// This increases its value by one.
-// See #123
-count++;
-```
-
-- **Cause:** `judgeException` in `src/exceptions.ts` permits a group of `//` lines or a block comment if it contains one reference. It does not check that the reference exists. The same applies to JSDoc on internal items.
-- **Why it stays:** real references are usually part of a sentence, such as `(see issue #117)` in ky. A strict form would reject these. In ky, React Native Testing Library, hono, zod and valibot, this exception permits 70 comments. We read 13, and none was plain narration. Code from agents can be different.
-- **Possible fix:** require one form, for example `<reason> (<reference>)` on one line, or limit the number of lines.
-
 ### Disable comments that also disable this rule
 
 ```ts
@@ -87,7 +74,7 @@ count++;
 
 ### Templates on excuses
 
-`// External fact: this is simpler` passes. The rule checks the form of the comment, not that the fact is true or external. The same applies to the URL in `Ref: <url>`.
+`// External fact: this is simpler` passes. The rule checks the form of the comment, not that the fact is true or external. The same applies to the reference in `Ref: <ref>`: the rule does not check that it exists. A text that looks like a key, such as `Ref: UTF-8`, also passes.
 
 - **Why it stays:** a rule cannot tell a useful constraint from an excuse. The template makes the claim easy to find and to reject in a review.
 
@@ -119,7 +106,6 @@ export function identity<T>(value: T) {}
 ## Maintenance risks
 
 - **Directive list:** `DIRECTIVES` in `src/exceptions.ts` is a manual list. A new tool can need a new pattern. If a pattern is missing, an agent can remove a comment that a build needs. Add a pattern only if a tool reads the comment, the tool behaves differently without it, and a real project uses it. Add a test for each pattern.
-- **Reference list:** `LINKS` in the same file has the same problem for new issue trackers.
 - **Alpha API:** Oxlint JS plugins are in alpha. Run the tests for each new Oxlint version.
 - **Editors:** the plugin checks for changed files at most one time every 2 seconds (`RECHECK_AFTER_MS` in `src/public-exports.ts`) and reads only saved files. An editor can show old results for a short time.
 

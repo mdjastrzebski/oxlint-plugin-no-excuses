@@ -12,9 +12,17 @@ interface Part {
 }
 
 const MAX_LINES = 4;
-const PLACEHOLDER = /(<text>|<url>)/;
+const PLACEHOLDER = /(<text>|<url>|<ref>)/;
 const URL_WITH_HOST = /https?:\/\/[\p{L}\p{N}[]/iu;
 const URLS = /https?:\/\/\S+/gi;
+const URL_FIRST = new RegExp(`^\\s*${URL_WITH_HOST.source}`, 'iu');
+const ISSUE_OR_KEY_FIRST = /^\s*(?:(?:[\w.-]+\/[\w.-]+)?#\d+|[A-Z][A-Z\d_]+[- ]\d+)\b/;
+
+const PLACEHOLDER_CHECKS: Record<string, Part['accepts']> = {
+  '<text>': hasWords,
+  '<url>': hasUrl,
+  '<ref>': startsWithReference,
+};
 
 const cache = new Map<string, Template>();
 
@@ -58,8 +66,12 @@ function hasWords(text: string): boolean {
   return /\p{L}{2}/u.test(text.replaceAll(URLS, ''));
 }
 
-function hasUrl(text: string): boolean {
+export function hasUrl(text: string): boolean {
   return URL_WITH_HOST.test(text);
+}
+
+function startsWithReference(text: string): boolean {
+  return URL_FIRST.test(text) || ISSUE_OR_KEY_FIRST.test(text);
 }
 
 function parseTemplate(source: string): Template {
@@ -72,7 +84,7 @@ function parseTemplate(source: string): Template {
     const literal = literalPattern(rest[index + 1] ?? '');
     const isLast = index + 2 >= rest.length;
     parts.push({
-      accepts: rest[index] === '<url>' ? hasUrl : hasWords,
+      accepts: PLACEHOLDER_CHECKS[rest[index]!]!,
       literalAfter: new RegExp(isLast ? `${literal}$` : literal, 'g'),
     });
   }
