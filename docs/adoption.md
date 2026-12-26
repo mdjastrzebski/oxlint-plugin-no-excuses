@@ -5,7 +5,7 @@ A project with many comments gets many reports at first. You do not have to repa
 ## Start
 
 1. **Set the options first.** Turn on the rule as an `error`, as in the [setup](../README.md#setup), and run `npx oxlint`. If a report says `Cannot check JSDoc`, set [`entries`](../README.md#entries) or [`jsdoc`](../README.md#jsdoc). Do this before step 2: this report replaces all JSDoc reports of the file, so they would appear later as new problems.
-2. **Record the old reports in a baseline.** Run `npx oxlint --suppress-all`, and commit `oxlint-suppressions.json`. Lint then passes, and fails when a file gets more reports. The command records the reports of all rules with the severity `error`, so repair the reports of other rules first. The [adoption guide of the Callstack preset](https://github.com/callstack/oxlint-preset/blob/main/docs/adoption.md) explains how to protect the baseline in CI, and its limits.
+2. **Record the old reports in a baseline.** Run `npx oxlint --suppress-all`, and commit `oxlint-suppressions.json`. Lint then passes, and fails when a file gets more reports. The command records the reports of all rules with the severity `error`, so repair the reports of other rules first. See the [limits of the baseline](#limits-of-the-baseline).
 3. **Give your agents instructions.** Copy the [text below](#instructions-for-agents). Without it, an agent can delete a useful fact only to pass lint.
 4. **Clean the old comments.** Make one pull request for each folder, and do not mix it with other changes. Start with the code that you change most often. You can stop when a repair costs more than it gives.
 
@@ -83,10 +83,9 @@ The lint rule `no-excuses/no-comments` reports most comments. Do not delete a co
 
 - Do not move the text to a long name, to JSDoc or to a disable comment.
 - Do not export an item only to keep its JSDoc.
+- Do not run `oxlint --suppress-all`, although Oxlint suggests it. It hides new comments.
 - In the pull request description, list each fact that you removed from a comment, and where it is now.
 ```
-
-If you used the skill of the Callstack preset, this text replaces its line that starts with "Do not delete a comment".
 
 To clean old comments, give an agent one folder at a time:
 
@@ -99,3 +98,13 @@ Clean the old comments in src/cart. Remove the `no-excuses/no-comments` entries 
 - **Lost facts:** read the deleted comments in the diff. Is each important fact now in a name, a type, a test or a template?
 - **Missing tests:** in a small trial, agents lost no facts when templates were available, but they wrote fewer tests. For each new `External fact:`, ask if a test can replace it.
 - **False templates:** search the diff for `External fact:` and `Ref:`, and use the [review questions](../README.md#allow) in the README.
+- **Larger baseline:** if a count in `oxlint-suppressions.json` increases, a new comment is hidden. Accept this only if old code moved to another file.
+
+## Limits of the baseline
+
+- After you repair an old report, lint fails until you run `npx oxlint --prune-suppressions`.
+- The baseline contains only the number of reports for each file. Lint does not see a new comment that replaces an old one in the same file.
+- Reports with the severity `warn` are not recorded.
+- The baseline commands work in Oxlint 1.99, but [they are not stable or documented yet](https://github.com/oxc-project/oxc/issues/28275).
+
+If you do not want a baseline, turn on the rule for one folder at a time with `overrides`.
