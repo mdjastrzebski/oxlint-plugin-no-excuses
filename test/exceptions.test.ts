@@ -230,3 +230,96 @@ const b = 1;
 // fallow-ignore-file unused-export BAD-reason
 `);
 });
+
+test('permits tagged comments with a text or a URL', () => {
+  check(`
+// External fact: Babel 7 in Jest cannot parse this syntax.
+a();
+// External fact: Safari drops the first frame after resume.
+// Ref: https://example.com/blog
+a();
+/* Ref: https://github.com/o/r/blob/abc1234/src/press.ts */
+a();
+/*
+ * External fact: one
+ * two
+ * three
+ * four
+ */
+a();
+`);
+  const incomplete = [
+    'External fact:',
+    'External fact: https://example.com/a',
+    'Ref: the V8 source',
+  ];
+  for (const text of incomplete) {
+    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` })), ['a.ts:1 tag']);
+  }
+});
+
+test('reports a tagged comment that has more than 4 lines', () => {
+  const lines = ['// External fact: one', '// two', '// three', '// four'];
+  assert.deepEqual(summarize(lint({ 'a.ts': `${lines.join('\n')}\na();` })), []);
+  const code = `${[...lines, '// five'].join('\n')}\na();`;
+  assert.deepEqual(summarize(lint({ 'a.ts': code })), ['a.ts:1 tag']);
+});
+
+test('permits a tag only at the start of a comment that is not JSDoc', () => {
+  check(`
+// BAD-comment Increment the counter.
+// External fact: Safari drops the first frame.
+a();
+// BAD-comment external fact: Safari drops the first frame.
+a();
+/** External fact: BAD-comment */
+const b = 1;
+`);
+});
+
+test('has an option to refuse tags', () => {
+  const code = '// External fact: Safari drops the first frame.\na();';
+  const [withTags] = lint({ 'a.ts': '// a\na();' });
+  const [withoutTags] = lint({ 'a.ts': code }, { allow: { tags: false } });
+  assert.match(withTags!.message, /External fact:/);
+  assert.equal(withoutTags!.kind, 'comment');
+  assert.doesNotMatch(withoutTags!.message, /External fact:|\{\{/);
+});
+
+test('replaces the default tags with the configured tags', () => {
+  const allow: NoCommentsOptions['allow'] = { tags: { 'Hidden dependency': 'text', Spec: 'url' } };
+  check(
+    `
+// Hidden dependency: the native module reads this name.
+a();
+// Spec: https://example.com/spec
+a();
+// External fact: BAD-comment
+a();
+`,
+    allow,
+  );
+  const [problem] = lint({ 'a.ts': '// Spec: none\na();' }, { allow });
+  assert.equal(problem!.kind, 'tag');
+  assert.match(problem!.message, /`Hidden dependency:` with a text, `Spec:` with a URL/);
+});
+
+test('refuses incorrect tags in the options', () => {
+  for (const tags of [true, { 'Ref:': 'url' }, { '': 'text' }, { Ref: 'link' }]) {
+    const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { tags } });
+    assert.equal(problems, null, JSON.stringify(tags));
+  }
+});
+
+test('permits an issue link with or without a tag', () => {
+  check(`
+// Ref: #12
+a();
+// External fact: one
+// two
+// three
+// four
+// five, see https://github.com/o/r/issues/12
+a();
+`);
+});

@@ -14,6 +14,7 @@ const MESSAGES = {
   'JSDoc not allowed here: this item does not seem': 'unresolved',
   'JSDoc not allowed': 'jsdoc',
   'Directive without': 'reason',
+  'Tagged comment': 'tag',
   'Cannot check JSDoc': 'entries',
 };
 

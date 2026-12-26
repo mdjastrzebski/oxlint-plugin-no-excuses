@@ -1,5 +1,8 @@
 import type { RuleOptionsSchema } from '@oxlint/plugins';
 
+/** What must follow a tag: a text, or a URL. */
+export type TagContent = 'text' | 'url';
+
 /** Options of the rule `no-excuses/no-comments`. */
 export interface NoCommentsOptions {
   /**
@@ -20,14 +23,24 @@ export interface NoCommentsOptions {
     directives?: boolean | 'with-reason';
     /** Comments with a link to an issue, a pull request or an RFC. Default: `true`. */
     links?: boolean;
+    /**
+     * Names of the tags that can start a comment of up to 4 lines, such as `External fact: ...`, and
+     * what must follow the tag. JSDoc is not included. A map replaces the default, and `false` permits
+     * no tags. Default: `{ "External fact": "text", "Ref": "url" }`.
+     */
+    tags?: false | Record<string, TagContent>;
   };
 }
 
 export interface ResolvedOptions {
   entries: string[] | null;
   jsdoc: NonNullable<NoCommentsOptions['jsdoc']>;
-  allow: Required<NonNullable<NoCommentsOptions['allow']>>;
+  allow: Omit<Required<NonNullable<NoCommentsOptions['allow']>>, 'tags'> & {
+    tags: Record<string, TagContent>;
+  };
 }
+
+const DEFAULT_TAGS: Record<string, TagContent> = { 'External fact': 'text', Ref: 'url' };
 
 export const optionsSchema: RuleOptionsSchema = [
   {
@@ -43,6 +56,16 @@ export const optionsSchema: RuleOptionsSchema = [
           licenses: { type: 'boolean' },
           directives: { enum: [true, false, 'with-reason'] },
           links: { type: 'boolean' },
+          tags: {
+            anyOf: [
+              { enum: [false] },
+              {
+                type: 'object',
+                additionalProperties: false,
+                patternProperties: { '^[^\\s:]([^:]*[^\\s:])?$': { enum: ['text', 'url'] } },
+              },
+            ],
+          },
         },
       },
     },
@@ -53,6 +76,12 @@ export function resolveOptions(options: NoCommentsOptions = {}): ResolvedOptions
   return {
     entries: options.entries ?? null,
     jsdoc: options.jsdoc ?? 'public',
-    allow: { licenses: true, directives: 'with-reason', links: true, ...options.allow },
+    allow: {
+      licenses: true,
+      directives: 'with-reason',
+      links: true,
+      ...options.allow,
+      tags: options.allow?.tags === false ? {} : (options.allow?.tags ?? DEFAULT_TAGS),
+    },
   };
 }

@@ -2,7 +2,7 @@
 
 **No excuses for sloppy code.**
 
-An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API.
+An [Oxlint](https://oxc.rs/docs/guide/usage/linter) plugin that bans code comments, except JSDoc on your public API and short, marked facts from outside your code.
 
 Agents (and humans) use comments to excuse unclear code. This plugin reports the comment and asks for a better name, a smaller function, a type or a test instead. JSDoc on your public API stays, because people and agents need it to use the API.
 
@@ -62,6 +62,7 @@ These are the default values, except `entries`:
         "licenses": true,
         "directives": "with-reason",
         "links": true,
+        "tags": { "External fact": "text", "Ref": "url" },
       },
     },
   ],
@@ -98,6 +99,26 @@ Comments that are permitted although they are not JSDoc. Comments in an empty bl
 - `licenses`: license headers before the first statement.
 - `directives`: comments for tools, such as `@ts-expect-error` or `eslint-disable`. The values are `true`, `false` and `with-reason`. Comments that suppress a check need a reason, such as `@ts-expect-error`, `eslint-disable`, `fallow-ignore` and coverage markers. Put the reason in the same comment: a `//` line after a directive is a separate comment. Other comments that tools read need no reason, such as `@__PURE__`, `webpackChunkName`, `@vite-ignore`, `/// <reference>`, `@jsx`, `prettier-ignore` and source map links. With `false`, a directive is reported also if it contains a link. In JavaScript files, directives include JSDoc with `@type`, `@satisfies`, `@typedef` or `@import`. With `false`, these blocks follow the `jsdoc` option instead.
 - `links`: comments with a link to an issue, a pull request or an RFC, such as `https://github.com/o/r/issues/12`, `o/r#12`, `Fixes #12`, `(#12)` or `RFC 9110`. Consecutive `//` lines are one comment, so one link permits all of them. A link can also be the reason of a directive.
+- `tags`: the tags that can start a comment, and what must follow each tag: a `text` or a `url`. The maximum is 4 lines, and JSDoc is not included. A comment that `links` permits needs no tag and has no line limit. These are the default tags:
+  - `External fact:` is for a limit or a bug of a platform, a tool or a library. Add a link to the source if there is one.
+  - `Ref:` is for the source of copied code, an algorithm or a value. Use a link that does not change, such as a link to a commit.
+
+```ts
+// External fact: Safari drops the first frame after resume.
+// Ref: https://github.com/facebook/react-native/blob/<commit>/<file>
+```
+
+To change the tags, set your own map. It replaces the default tags, so include the ones that you want to keep. Write the names without the colon. `false` permits no tags.
+
+```jsonc
+"tags": { "External fact": "text", "Ref": "url", "Hidden dependency": "text" }
+```
+
+The rule checks only the form of a tagged comment. In a review, ask these questions:
+
+- Is it a fact from outside the code, and not an excuse for our own choice? A design choice needs an issue or pull request link.
+- Is the comment still necessary if the names, types, structure and tests are as good as possible?
+- What breaks if a person ignores it?
 
 ### Tests, generated files and slow adoption
 
