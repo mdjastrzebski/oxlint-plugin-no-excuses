@@ -51,8 +51,69 @@ test('keeps a literal star at the start, but not the stars of a block comment', 
 test('judges a long comment with many placeholders in a short time', () => {
   const words = 'a1 '.repeat(3000);
   const start = performance.now();
-  assert.deepEqual(judge(`// Tag: ${words}`, ['Tag: <text> <text> <text> <text> <url>']), [
+  const templates = ['Tag: <text> <text> <text> <text> <url>', 'Tag: <text> <ref> <ref> <ref>'];
+  assert.deepEqual(judge(`// Tag: ${words}`, templates), ['a.ts:1 template']);
+  assert.deepEqual(judge(`// Tag: ab ${'#1 '.repeat(3000)}`, ['Tag: <text> <ref> <ref> <url>']), [
     'a.ts:1 template',
   ]);
   assert.ok(performance.now() - start < 5000);
+});
+
+test('needs a URL, an issue or a key at the start of a reference', () => {
+  for (const reference of [
+    'https://example.org/a',
+    'HTTPS://example.org Safari drops the event',
+    '#5',
+    '#12 Safari drops the event',
+    'o/r#7: Safari drops the event',
+    'ABC-12',
+    'ADR-0042, RFC 9110',
+  ]) {
+    assert.deepEqual(judge(`// Ref: ${reference}`), [], reference);
+  }
+  for (const text of [
+    'Safari drops the event, #12',
+    'V8 source, https://example.org',
+    'step 2 of the algorithm',
+    'docs/adr/0012-map.md',
+    'abc-12',
+    'A 1',
+    '#ff0000',
+    '# 12',
+    'https://?',
+  ]) {
+    assert.deepEqual(judge(`// Ref: ${text}`), ['a.ts:1 template'], text);
+  }
+});
+
+test('limits a comment with a reference to 4 lines', () => {
+  const lines = ['// Ref: #12', '// two', '// three', '// four'];
+  assert.deepEqual(judge(lines.join('\n')), []);
+  assert.deepEqual(judge([...lines, '// five'].join('\n')), ['a.ts:1 template']);
+});
+
+test('permits a reference in the middle of a custom template', () => {
+  const templates = ['TODO(<ref>): <text>'];
+  assert.deepEqual(judge('// TODO(#12): remove the workaround', templates), []);
+  assert.deepEqual(judge('// TODO(later): remove the workaround', templates), ['a.ts:1 template']);
+});
+
+test('finds a reference after a text with several words', () => {
+  const templates = ['Source: <text> <ref>', 'See <text>, <ref> (<text>)'];
+  for (const comment of [
+    '// Source: Safari #12',
+    '// Source: Safari workaround #12',
+    '// Source: Safari workaround https://example.org/a and more',
+    '// Source: the ABC list ABC-12',
+    '// See the docs, the code, #12 (Safari) and #13 (Chrome)',
+  ]) {
+    assert.deepEqual(judge(comment, templates), [], comment);
+  }
+  for (const comment of [
+    '// Source: #12',
+    '// Source: Safari workaround',
+    '// See #12, #13 (a b)',
+  ]) {
+    assert.deepEqual(judge(comment, templates), ['a.ts:1 template'], comment);
+  }
 });

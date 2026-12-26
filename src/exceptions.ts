@@ -1,6 +1,6 @@
 import type { Comment, ESTree, SourceCode } from '@oxlint/plugins';
 import type { ResolvedOptions } from './options.ts';
-import { judgeTemplates } from './templates.ts';
+import { hasUrl, judgeTemplates } from './templates.ts';
 
 export type CommentGroup = [Comment, ...Comment[]];
 
@@ -32,19 +32,17 @@ export function judgeException(
   const text = group.map((comment) => comment.value).join('\n');
   const isHeader = group[0].range[0] < codeStart;
 
-  const hasLink = allow.links && LINKS.some((link) => link.test(text));
-
   const directive = findDirective(text, isJavaScript);
   if (directive) {
     if (allow.directives === false) {
       return directive.pattern === JAVASCRIPT_TYPES ? 'comment' : 'refused';
     }
-    if (allow.directives === true || !directive.reason || hasLink) return 'permitted';
-    return directive.reason.test(text) ? 'permitted' : 'reason';
+    if (allow.directives === true || !directive.reason) return 'permitted';
+    const hasReason = directive.reason.test(text) || hasUrl(text) || ISSUE.test(text);
+    return hasReason ? 'permitted' : 'reason';
   }
 
-  const isLicense = allow.licenses && isHeader && LICENSE.test(text);
-  if (isLicense || hasLink) return 'permitted';
+  if (allow.licenses && isHeader && LICENSE.test(text)) return 'permitted';
   if (isJsDoc(group[0])) return 'comment';
   const verdict = judgeTemplates(group.flatMap(linesWithoutStars), allow.templates);
   if (verdict === 'match') return 'permitted';
@@ -93,18 +91,7 @@ function findDirective(text: string, isJavaScript: boolean): Directive | undefin
 
 const LICENSE = /^!|@license|@preserve|\bcopyright\b|SPDX-License-Identifier|\blicensed under\b/i;
 
-const LINKS = [
-  /https?:\/\/[^\s)]+\/(?:issues?|pull|pulls|pull-requests|discussions|merge_requests)\/[\w-]*\d/i,
-  /https?:\/\/[^\s)]+\/browse\/[a-z]\w*-\d+/i,
-  /https?:\/\/(?:bugs|bugzilla|issues|issuetracker|crbug)\.[^\s)]+/i,
-  /\/(?:doc\/html\/)?rfc\/?\d{3,5}\b/i,
-  /\bRFC[ -]?\d{3,5}\b/i,
-  /(?:^|[\s([])[\w.-]+\/[\w.-]+#\d+\b/,
-  /\bGH-\d+\b/,
-  /^\s*#\d{2,}\b/,
-  /\(#\d{2,}\)/,
-  /\b(?:issue|pr|pull request|bug|see|refs?|fix(?:es|ed)?|close[sd]?|resolve[sd]?):? #\d+\b/i,
-];
+const ISSUE = /#\d+\b/;
 
 const JAVASCRIPT_TYPES = /^\*(?:[^]*\n)?[*\s]*@(?:type|satisfies|typedef|import)\b/;
 
