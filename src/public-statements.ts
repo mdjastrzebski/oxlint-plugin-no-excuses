@@ -142,8 +142,7 @@ function groupByName(
 ): Map<string, ESTree.Statement[]> {
   const groups = new Map<string, ESTree.Statement[]>();
   for (const statement of program.body) {
-    const declaration =
-      statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    const declaration = declarationOf(statement);
     if (!declaration || !declarationTypes.has(declaration.type)) continue;
     for (const name of declaredNames(declaration)) {
       groups.set(name, [...(groups.get(name) ?? []), statement]);
@@ -206,9 +205,14 @@ function findPrivateDeclarators(
   );
 }
 
+function declarationOf(statement: ESTree.Statement): ESTree.Node | null {
+  const isExport =
+    statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration';
+  return isExport ? statement.declaration : statement;
+}
+
 function declaratorsOf(statement: ESTree.Statement): ESTree.VariableDeclarator[] {
-  const declaration =
-    statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+  const declaration = declarationOf(statement);
   return declaration?.type === 'VariableDeclaration' ? declaration.declarations : [];
 }
 

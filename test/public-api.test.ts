@@ -958,3 +958,31 @@ export interface Other {}
 `,
   });
 });
+
+test('permits JSDoc on an internal default export that a public type of the same file uses', () => {
+  check({
+    'src/index.ts': `
+export type { Store } from './store';
+export type { Parent } from './parent';
+export type { Other } from './other';
+`,
+    'src/store.ts': `
+/** Creates a store. */
+export default function createStore() {}
+export type Store = ReturnType<typeof createStore>;
+`,
+    'src/parent.ts': `
+/** Base. */
+export default class Base {
+  /** Closes. */
+  close() {}
+}
+export type Parent = Base;
+`,
+    'src/other.ts': `
+/** BAD-jsdoc */
+export default function unused() {}
+export type Other = 1;
+`,
+  });
+});
