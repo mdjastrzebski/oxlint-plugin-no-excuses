@@ -24,9 +24,10 @@ The lint rule `no-excuses/no-comments` reports most comments. Do not delete a co
 2. **Excuse:** it excuses a hack, or is a `TODO`. Do the work if it is part of your task. Else file an issue, then delete the comment. If you cannot file an issue, list it in the pull request description.
 3. **Description:** it says what the code is. Use a better name, a smaller function or a type.
 4. **Behavior:** it says how our code must behave. Add a test, then delete the comment.
-5. **External fact:** it is a fact from outside our code, and a test cannot show it. Write `// External fact: <text>`, and say what breaks if a person ignores it. For the source of copied code or a value, write `// Ref: ` and the URL.
-6. **Decision:** it explains our own choice. Write `// Ref: ` and the issue, pull request or decision record that has the decision, such as `// Ref: #12`. If you cannot find one, ask. Do not invent a reference.
+5. **External fact:** it is a fact from outside our code, and a test cannot show it. Write `// External fact: <text>`, and say what breaks if a person ignores it. For the source of copied code or a value, write `// Ref: <url>`.
+6. **Decision:** it explains our own choice. Refer to the issue, pull request or decision record that has the decision, such as `// Ref: #12` or `// Ref: ADR-0042`. If you cannot find one, ask. Do not invent a reference.
 
+- If a useful comment already has a reference, put the reference first: `// Safari drops the event (#12)` becomes `// Ref: #12 Safari drops the event`.
 - Do not move the text to a long name, to JSDoc or to a disable comment.
 - Do not export an item only to keep its JSDoc.
 - Do not run `oxlint --suppress-all`, although Oxlint suggests it. It hides new comments.
@@ -52,7 +53,7 @@ Use a template if a test cannot show the fact:
 const MAX_DELAY_MS = 2_147_483_647;
 ```
 
-For most decisions, a link to an issue or pull request is sufficient. If your team keeps decision records (ADRs), use one for a decision that affects more than one part of the code. Refer to it with its number, such as `// Ref: ADR-0042`.
+For most decisions, a reference to an issue or pull request is sufficient. If your team keeps decision records (ADRs), use one for a decision that affects more than one part of the code.
 
 ## Clean old comments
 
@@ -71,5 +72,5 @@ In the review, check these points:
 
 - **Lost facts:** is each important fact from a deleted comment now in a name, a type, a test or a template?
 - **Missing tests:** can a test replace a new `External fact:`? In a small trial, agents wrote fewer tests when templates were available.
-- **False templates:** is each fact really from outside the code? `External fact: this is simpler` passes lint.
-- **Larger baseline:** a higher count in `oxlint-suppressions.json` hides a new comment. Accept it only if old code moved to another file.
+- **False templates:** is each fact really from outside the code? Does each `Ref:` exist, and does it support the comment? Lint checks only the form.
+- **Larger baseline:** a higher count in `oxlint-suppressions.json` hides a new comment. Accept it only if old code moved to another file, or if a plugin update reports more comments.
