@@ -41,7 +41,7 @@ export function findPermittedJsDoc(
     program,
     exportedNames,
     isDeclarationFile,
-    (internalTypes) => internalTypes.some(hasJsDoc),
+    (internalStatements) => internalStatements.some(hasJsDoc),
   );
   for (const statement of statements) {
     permitBefore(statement);
@@ -85,7 +85,10 @@ export function findPermittedJsDoc(
     const parameters = parametersOf(node);
     for (const child of publicChildren(node, isAmbient)) {
       if (isPrivate(child)) continue;
-      const isMember = MEMBERS.has(child.type) || node.type === 'TSModuleBlock';
+      const isMember =
+        MEMBERS.has(child.type) ||
+        node.type === 'TSModuleBlock' ||
+        (node.type === 'ObjectExpression' && child.type === 'Property');
       if (isMember || parameters.includes(child)) permitBefore(child);
       permitMembers(child, isAmbient);
     }
