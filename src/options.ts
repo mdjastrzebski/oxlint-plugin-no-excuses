@@ -1,8 +1,5 @@
 import type { RuleOptionsSchema } from '@oxlint/plugins';
 
-/** What must follow a prefix: a text, or a URL. */
-export type PrefixContent = 'text' | 'url';
-
 /** Options of the rule `no-excuses/no-comments`. */
 export interface NoCommentsOptions {
   /**
@@ -24,26 +21,22 @@ export interface NoCommentsOptions {
     /** Comments with a link to an issue, a pull request or an RFC. Default: `true`. */
     links?: boolean;
     /**
-     * Names of the prefixes that can start a comment, such as `External fact: ...`, and
-     * what must follow the prefix. JSDoc is not included. A map replaces the default, and `false` permits
-     * no prefixes. Default: `{ "External fact": "text", "Ref": "url" }`.
+     * Templates that a comment can follow. `<text>` stands for a text with at least one word, and
+     * `<url>` for a text with a URL. JSDoc is not included. The list replaces the default, and `[]`
+     * permits no templates. Default: `["External fact: <text>", "Ref: <url>"]`.
      */
-    prefixes?: false | Record<string, PrefixContent>;
+    templates?: string[];
   };
-  /** Maximum number of lines in a comment that starts with a prefix. Default: `4`. */
-  maxPrefixedLines?: number;
+  /** Maximum number of lines in a comment that follows a template. Default: `4`. */
+  maxTemplateLines?: number;
 }
 
 export interface ResolvedOptions {
   entries: string[] | null;
   jsdoc: NonNullable<NoCommentsOptions['jsdoc']>;
-  allow: Omit<Required<NonNullable<NoCommentsOptions['allow']>>, 'prefixes'> & {
-    prefixes: Record<string, PrefixContent>;
-  };
-  maxPrefixedLines: number;
+  allow: Required<NonNullable<NoCommentsOptions['allow']>>;
+  maxTemplateLines: number;
 }
-
-const DEFAULT_PREFIXES: Record<string, PrefixContent> = { 'External fact': 'text', Ref: 'url' };
 
 export const optionsSchema: RuleOptionsSchema = [
   {
@@ -51,7 +44,7 @@ export const optionsSchema: RuleOptionsSchema = [
     additionalProperties: false,
     properties: {
       entries: { type: 'array', items: { type: 'string' }, minItems: 1 },
-      maxPrefixedLines: { type: 'integer', minimum: 1 },
+      maxTemplateLines: { type: 'integer', minimum: 1 },
       jsdoc: { enum: ['public', 'exported', 'all', 'none'] },
       allow: {
         type: 'object',
@@ -60,15 +53,12 @@ export const optionsSchema: RuleOptionsSchema = [
           licenses: { type: 'boolean' },
           directives: { enum: [true, false, 'with-reason'] },
           links: { type: 'boolean' },
-          prefixes: {
-            anyOf: [
-              { enum: [false] },
-              {
-                type: 'object',
-                additionalProperties: false,
-                patternProperties: { '^[^\\s:]([^:]*[^\\s:])?$': { enum: ['text', 'url'] } },
-              },
-            ],
+          templates: {
+            type: 'array',
+            items: {
+              type: 'string',
+              pattern: '^([^<]|<(text|url)>)*<(text|url)>([^<]|<(text|url)>)*$',
+            },
           },
         },
       },
@@ -80,14 +70,13 @@ export function resolveOptions(options: NoCommentsOptions = {}): ResolvedOptions
   return {
     entries: options.entries ?? null,
     jsdoc: options.jsdoc ?? 'public',
-    maxPrefixedLines: options.maxPrefixedLines ?? 4,
+    maxTemplateLines: options.maxTemplateLines ?? 4,
     allow: {
       licenses: true,
       directives: 'with-reason',
       links: true,
+      templates: ['External fact: <text>', 'Ref: <url>'],
       ...options.allow,
-      prefixes:
-        options.allow?.prefixes === false ? {} : (options.allow?.prefixes ?? DEFAULT_PREFIXES),
     },
   };
 }

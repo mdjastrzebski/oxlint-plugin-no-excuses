@@ -231,7 +231,7 @@ const b = 1;
 `);
 });
 
-test('permits a prefix with a text or a URL', () => {
+test('permits comments that follow the default templates', () => {
   check(`
 // External fact: Babel 7 in Jest cannot parse this syntax.
 a();
@@ -254,26 +254,26 @@ a();
     'Ref: the V8 source',
   ];
   for (const text of incomplete) {
-    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` })), ['a.ts:1 prefix']);
+    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` })), ['a.ts:1 template']);
   }
 });
 
-test('reports a comment with a prefix that has more than 4 lines', () => {
+test('reports a comment with a template that has more than 4 lines', () => {
   const lines = ['// External fact: one', '// two', '// three', '// four'];
   assert.deepEqual(summarize(lint({ 'a.ts': `${lines.join('\n')}\na();` })), []);
   const code = `${[...lines, '// five'].join('\n')}\na();`;
-  assert.deepEqual(summarize(lint({ 'a.ts': code })), ['a.ts:1 prefix']);
+  assert.deepEqual(summarize(lint({ 'a.ts': code })), ['a.ts:1 template']);
 });
 
-test('has an option for the maximum number of lines after a prefix', () => {
+test('has an option for the maximum number of lines in a template', () => {
   const code = '// External fact: one\n// two\na();';
-  assert.deepEqual(summarize(lint({ 'a.ts': code }, { maxPrefixedLines: 2 })), []);
-  const [problem] = lint({ 'a.ts': code }, { maxPrefixedLines: 1 });
-  assert.equal(problem!.kind, 'prefix');
+  assert.deepEqual(summarize(lint({ 'a.ts': code }, { maxTemplateLines: 2 })), []);
+  const [problem] = lint({ 'a.ts': code }, { maxTemplateLines: 1 });
+  assert.equal(problem!.kind, 'template');
   assert.match(problem!.message, /number of lines is 1:/);
 });
 
-test('permits a prefix only at the start of a comment that is not JSDoc', () => {
+test('permits a template only at the start of a comment that is not JSDoc', () => {
   check(`
 // BAD-comment Increment the counter.
 // External fact: Safari drops the first frame.
@@ -285,43 +285,59 @@ const b = 1;
 `);
 });
 
-test('has an option to refuse prefixes', () => {
+test('has an option to refuse templates', () => {
   const code = '// External fact: Safari drops the first frame.\na();';
-  const [withPrefixes] = lint({ 'a.ts': '// a\na();' });
-  const [withoutPrefixes] = lint({ 'a.ts': code }, { allow: { prefixes: false } });
-  assert.match(withPrefixes!.message, /External fact:/);
-  assert.equal(withoutPrefixes!.kind, 'comment');
-  assert.doesNotMatch(withoutPrefixes!.message, /External fact:|\{\{/);
+  const [withTemplates] = lint({ 'a.ts': '// a\na();' });
+  const [withoutTemplates] = lint({ 'a.ts': code }, { allow: { templates: [] } });
+  assert.match(withTemplates!.message, /`External fact: <text>`, `Ref: <url>`/);
+  assert.equal(withoutTemplates!.kind, 'comment');
+  assert.doesNotMatch(withoutTemplates!.message, /External fact:|\{\{/);
 });
 
-test('replaces the default prefixes with the configured prefixes', () => {
-  const allow: NoCommentsOptions['allow'] = {
-    prefixes: { 'Hidden dependency': 'text', Spec: 'url' },
-  };
+test('replaces the default templates with the configured templates', () => {
   check(
     `
-// Hidden dependency: the native module reads this name.
+// WORKAROUND(node): the timer has low precision.
 a();
-// Spec: https://example.com/spec
+// WORKAROUND: BAD-comment the timer has low precision.
+a();
+// Copied from V8 source https://example.com/v8 (sort)
+a();
+// [a.b] the native module reads this name
+a();
+// [axb] BAD-comment
 a();
 // External fact: BAD-comment
 a();
 `,
-    allow,
+    {
+      templates: ['WORKAROUND(<text>): <text>', 'Copied from <url> (<text>)', '[a.b] <text>'],
+    },
   );
-  const [problem] = lint({ 'a.ts': '// Spec: none\na();' }, { allow });
-  assert.equal(problem!.kind, 'prefix');
-  assert.match(problem!.message, /`Hidden dependency:` with a text, `Spec:` with a URL/);
 });
 
-test('refuses incorrect prefixes in the options', () => {
-  for (const prefixes of [true, { 'Ref:': 'url' }, { '': 'text' }, { Ref: 'link' }]) {
-    const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { prefixes } });
-    assert.equal(problems, null, JSON.stringify(prefixes));
+test('needs words for a text and a URL for a url in each position', () => {
+  const allow = { templates: ['WORKAROUND(<text>): <text>', 'Copied from <url> (<text>)'] };
+  for (const text of [
+    'WORKAROUND(node): https://example.com/a',
+    'WORKAROUND(): the timer has low precision',
+    'Copied from V8 (sort)',
+    'Copied from https://example.com/v8',
+  ]) {
+    assert.deepEqual(summarize(lint({ 'a.ts': `// ${text}\na();` }, { allow })), [
+      'a.ts:1 template',
+    ]);
   }
 });
 
-test('permits an issue link with or without a prefix', () => {
+test('refuses incorrect templates in the options', () => {
+  for (const templates of [true, 'Ref: <url>', ['Ref:'], ['Ref: <link>'], [1]]) {
+    const { problems } = runOxlint(createProject({ 'a.ts': '// a' }), { allow: { templates } });
+    assert.equal(problems, null, JSON.stringify(templates));
+  }
+});
+
+test('permits an issue link with or without a template', () => {
   check(`
 // Ref: #12
 a();

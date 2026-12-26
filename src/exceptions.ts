@@ -1,11 +1,12 @@
 import type { Comment, ESTree, SourceCode } from '@oxlint/plugins';
-import type { ResolvedOptions, PrefixContent } from './options.ts';
+import type { ResolvedOptions } from './options.ts';
+import { judgeTemplates } from './templates.ts';
 
 export type CommentGroup = [Comment, ...Comment[]];
 
 interface JudgeContext {
   allow: ResolvedOptions['allow'];
-  maxPrefixedLines: number;
+  maxTemplateLines: number;
   codeStart: number;
   isJavaScript: boolean;
 }
@@ -27,8 +28,8 @@ export function groupComments(comments: Comment[], text: string): CommentGroup[]
 
 export function judgeException(
   group: CommentGroup,
-  { allow, maxPrefixedLines, codeStart, isJavaScript }: JudgeContext,
-): 'permitted' | 'comment' | 'refused' | 'reason' | 'prefix' {
+  { allow, maxTemplateLines, codeStart, isJavaScript }: JudgeContext,
+): 'permitted' | 'comment' | 'refused' | 'reason' | 'template' {
   const text = group.map((comment) => comment.value).join('\n');
   const isHeader = group[0].range[0] < codeStart;
 
@@ -45,26 +46,10 @@ export function judgeException(
 
   const isLicense = allow.licenses && isHeader && LICENSE.test(text);
   if (isLicense || hasLink) return 'permitted';
-  return isJsDoc(group[0]) ? 'comment' : judgePrefix(text, allow.prefixes, maxPrefixedLines);
-}
-
-function judgePrefix(
-  text: string,
-  prefixes: Record<string, PrefixContent>,
-  maxPrefixedLines: number,
-): 'permitted' | 'comment' | 'prefix' {
-  const lines = text
-    .split('\n')
-    .map((line) => line.replace(/^[\s*]+/, '').trim())
-    .filter((line) => line !== '');
-  const content = lines.join('\n');
-  const prefix = Object.entries(prefixes).find(([name]) => content.startsWith(`${name}:`));
-  if (!prefix) return 'comment';
-  const [name, required] = prefix;
-  const rest = content.slice(name.length + 1);
-  const isComplete =
-    required === 'url' ? URL.test(rest) : /\p{L}{2}/u.test(rest.replaceAll(EVERY_URL, ''));
-  return isComplete && lines.length <= maxPrefixedLines ? 'permitted' : 'prefix';
+  if (isJsDoc(group[0])) return 'comment';
+  const verdict = judgeTemplates(text, allow.templates, maxTemplateLines);
+  if (verdict === 'match') return 'permitted';
+  return verdict === 'mismatch' ? 'template' : 'comment';
 }
 
 export function isInEmptyBlock(sourceCode: SourceCode, group: CommentGroup): boolean {
@@ -99,9 +84,6 @@ function findDirective(text: string, isJavaScript: boolean): Directive | undefin
   if (isJavaScript && JAVASCRIPT_TYPES.test(text)) return { pattern: JAVASCRIPT_TYPES };
   return DIRECTIVES.find(({ pattern }) => pattern.test(text));
 }
-
-const URL = /https?:\/\/[^\s/]+\S*/i;
-const EVERY_URL = new RegExp(URL, 'gi');
 
 const LICENSE = /^!|@license|@preserve|\bcopyright\b|SPDX-License-Identifier|\blicensed under\b/i;
 
