@@ -50,6 +50,8 @@ The plugin needs Node.js 22.18 or later, and is tested with Oxlint 1.99. Oxlint 
 - **Library with `exports` that point to build output, such as `dist`:** set `entries`.
 - **App with no public API:** set `jsdoc` to `exported` or `none`.
 
+If your project already has many comments, follow the [adoption guide](docs/adoption.md). It shows how to start, what to do with each type of comment, and which instructions to give to agents.
+
 ## Options
 
 These are the default values, except `entries`:
@@ -129,7 +131,7 @@ The rule checks only the form of a comment that follows a template. In a review,
 - Is the comment still necessary if the names, types, structure and tests are as good as possible?
 - What breaks if a person ignores it?
 
-### Tests, generated files and slow adoption
+### Tests and generated files
 
 Use the Oxlint configuration: `overrides`, `ignorePatterns` or the severity `warn`.
 
