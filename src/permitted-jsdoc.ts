@@ -37,11 +37,11 @@ export function findPermittedJsDoc(
   const permitted = new Set<number>();
 
   permitModuleDoc();
-  const { statements } = findPublicStatements(
+  const { statements, privateDeclarators } = findPublicStatements(
     program,
     exportedNames,
     isDeclarationFile,
-    (internalTypes) => internalTypes.some(hasJsDoc),
+    (internalStatements) => internalStatements.some(hasJsDoc),
   );
   for (const statement of statements) {
     permitBefore(statement);
@@ -84,8 +84,11 @@ export function findPermittedJsDoc(
     const isAmbient = isInAmbient || isAmbientNode(node);
     const parameters = parametersOf(node);
     for (const child of publicChildren(node, isAmbient)) {
-      if (isPrivate(child)) continue;
-      const isMember = MEMBERS.has(child.type) || node.type === 'TSModuleBlock';
+      if (isPrivate(child) || privateDeclarators.has(child)) continue;
+      const isMember =
+        MEMBERS.has(child.type) ||
+        node.type === 'TSModuleBlock' ||
+        (node.type === 'ObjectExpression' && child.type === 'Property');
       if (isMember || parameters.includes(child)) permitBefore(child);
       permitMembers(child, isAmbient);
     }
